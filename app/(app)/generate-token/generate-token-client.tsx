@@ -12,6 +12,7 @@ import {
   Ticket,
 } from "lucide-react";
 
+import { useTranslation } from "@/components/language-provider";
 import { useOnlineStatus } from "@/components/offline-banner";
 import { useShopSettings } from "@/components/shop-settings-provider";
 import { OrderPanel } from "@/components/token/order-panel";
@@ -19,7 +20,6 @@ import { QuantityPicker } from "@/components/token/quantity-picker";
 import { Sheet } from "@/components/token/sheet";
 import {
   STEP,
-  UNIT_TAG,
   formatMoney,
   lineTotal,
   round3,
@@ -35,6 +35,8 @@ import {
   roundMoney,
 } from "@/lib/orders/format";
 import type { CompletedOrder } from "@/lib/orders/types";
+import { translateServerMessage } from "@/lib/i18n/server-messages";
+import { productDisplayName } from "@/lib/products/format";
 import { playTokenChime, primeTokenSound } from "@/lib/sound";
 import type { Product } from "@/lib/supabase/database.types";
 
@@ -56,28 +58,31 @@ function ProductCard({
   lineCount: number;
   onOpen: () => void;
 }) {
+  const { language, t } = useTranslation();
   const { currencySymbol } = useShopSettings();
   const active = lineCount > 0;
   return (
     <button
       onClick={onOpen}
-      className={`relative flex min-h-36 flex-col justify-between rounded-3xl border p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 active:scale-[0.98] ${
+      className={`relative flex min-h-36 flex-col justify-between rounded-3xl border p-4 text-start transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 active:scale-[0.98] ${
         active
           ? "border-orange-500 bg-orange-50 ring-1 ring-orange-500"
           : "border-orange-100 bg-white hover:border-orange-300"
       }`}
     >
-      <div className={active ? "pr-16" : ""}>
-        <p className="text-lg font-semibold leading-snug">{product.name}</p>
+      <div className={active ? "pe-16" : ""}>
+        <p className="text-lg font-semibold leading-snug">
+          {productDisplayName(product, language)}
+        </p>
         <p className="mt-0.5 text-sm text-stone-500">
-          {UNIT_TAG[product.price_type]}
+          {product.price_type === "kg" ? t("token.perKg") : t("token.perPlate")}
         </p>
       </div>
       <p className="mt-4 text-2xl font-bold tracking-tight text-stone-900">
         {formatMoney(product.price, currencySymbol)}
       </p>
       {active && (
-        <span className="absolute right-3 top-3 rounded-full bg-orange-600 px-2.5 py-1 text-xs font-bold text-white">
+        <span className="absolute end-3 top-3 rounded-full bg-orange-600 px-2.5 py-1 text-xs font-bold text-white">
           {lineCount}
         </span>
       )}
@@ -91,6 +96,7 @@ export function GenerateTokenClient({
   shopName,
   loadError,
 }: GenerateTokenClientProps) {
+  const { language, t } = useTranslation();
   const { currencySymbol } = useShopSettings();
   const isOnline = useOnlineStatus();
   const [view, setView] = useState<ViewState>("grid");
@@ -222,6 +228,7 @@ export function GenerateTokenClient({
         totalAmount: result.order.total_amount,
         lines: lines.map((line) => ({
           name: line.product.name,
+          nameUr: line.product.name_ur,
           priceType: line.product.price_type,
           mode: line.mode,
           unitPrice: line.product.price,
@@ -270,10 +277,10 @@ export function GenerateTokenClient({
             <AlertCircle className="size-6" aria-hidden="true" />
           </span>
           <h2 className="mt-4 text-lg font-bold text-stone-900">
-            Products could not load
+            {t("token.loadError")}
           </h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-stone-600">
-            {loadError}
+            {translateServerMessage(loadError, t)}
           </p>
           <Button
             type="button"
@@ -282,7 +289,7 @@ export function GenerateTokenClient({
             className="mt-5 h-11 gap-2 rounded-xl border-red-200 bg-white text-sm font-bold text-red-700 hover:bg-red-50"
           >
             <RefreshCw className="size-4" aria-hidden="true" />
-            Try again
+            {t("token.tryAgain")}
           </Button>
         </div>
       </article>
@@ -315,7 +322,9 @@ export function GenerateTokenClient({
                 >
                   <div className="min-w-0">
                     <p className="text-base font-bold text-stone-900">
-                      {line.name}
+                      {language === "ur" && line.nameUr
+                        ? line.nameUr
+                        : line.name}
                     </p>
                     <p className="text-sm font-semibold text-stone-500">
                       {formatReceiptQuantity(line.quantity, line.priceType, line.mode, line.weightGrams, line.amount, currencySymbol)}
@@ -329,14 +338,16 @@ export function GenerateTokenClient({
             </div>
 
             <div className="mt-6 flex items-center justify-between rounded-xl bg-orange-50 px-4 py-3">
-              <span className="text-sm font-bold text-stone-800">Total</span>
+              <span className="text-sm font-bold text-stone-800">
+                {t("token.total")}
+              </span>
               <span className="text-lg font-extrabold text-orange-700">
                 {formatMoney(completedOrder.totalAmount, currencySymbol)}
               </span>
             </div>
 
             <p className="mt-4 text-center text-xs font-semibold text-stone-500">
-              Thank you for your visit!
+              {t("token.thanks")}
             </p>
 
             <div className="mt-5 flex gap-3">
@@ -346,7 +357,7 @@ export function GenerateTokenClient({
                 className="h-12 flex-1 gap-2 rounded-xl border-2 border-orange-200 bg-white px-5 text-base font-bold text-orange-700 hover:bg-orange-50"
               >
                 <Printer className="size-5" aria-hidden="true" />
-                Print Again
+                {t("token.printAgain")}
               </Button>
               <Button
                 type="button"
@@ -354,7 +365,7 @@ export function GenerateTokenClient({
                 className="h-12 flex-1 gap-2 rounded-xl bg-orange-700 px-5 text-base font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800"
               >
                 <Plus className="size-5" aria-hidden="true" />
-                New Order
+                {t("token.newOrder")}
               </Button>
             </div>
 
@@ -365,21 +376,24 @@ export function GenerateTokenClient({
         </article>
 
         {/* Thermal Printer Receipt - Hidden on screen, visible in print */}
-        <div ref={printRef} className="thermal-receipt">
+        <div ref={printRef} className="thermal-receipt" lang={language}>
           {/* Customer Copy */}
-          <div className="receipt-page">
+          <div
+            className="receipt-page"
+            dir={language === "ur" ? "rtl" : "ltr"}
+          >
             <header className="text-center">
               <h2 className="text-base font-bold tracking-[0.12em] uppercase">
                 {shopName}
               </h2>
               <p className="mt-0.5 text-[10px] font-bold tracking-[0.2em] uppercase">
-                Customer Copy
+                {t("print.customerCopy")}
               </p>
             </header>
 
             <div className="mt-3 border-y border-dashed border-black py-2 text-center">
               <p className="text-[10px] font-bold tracking-[0.2em] uppercase">
-                Token
+                {t("print.token")}
               </p>
               <p className="text-4xl leading-tight font-bold">
                 {tokenPrefix}
@@ -389,8 +403,12 @@ export function GenerateTokenClient({
                 {formatOrderDateTime(completedOrder.createdAt)}
               </p>
               <p className="text-[10px] uppercase">
-                {completedOrder.lines.length}{" "}
-                {completedOrder.lines.length === 1 ? "item" : "items"}
+                {t(
+                  completedOrder.lines.length === 1
+                    ? "print.itemOne"
+                    : "print.itemMany",
+                  { count: completedOrder.lines.length },
+                )}
               </p>
             </div>
 
@@ -399,7 +417,9 @@ export function GenerateTokenClient({
                 <div key={index} className="py-1.5">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="min-w-0 flex-1 text-[11px] font-bold">
-                      {line.name}
+                      {language === "ur" && line.nameUr
+                        ? line.nameUr
+                        : line.name}
                     </span>
                     <span className="shrink-0 text-[11px] font-bold tabular-nums">
                       {formatMoney(line.lineTotal, currencySymbol)}
@@ -414,7 +434,9 @@ export function GenerateTokenClient({
 
             <div className="mt-1 border-t border-dashed border-black pt-2">
               <div className="flex items-baseline justify-between text-sm font-bold">
-                <span className="tracking-[0.1em] uppercase">Total</span>
+                <span className="tracking-[0.1em] uppercase">
+                  {t("order.total")}
+                </span>
                 <span className="tabular-nums">
                   {formatMoney(completedOrder.totalAmount, currencySymbol)}
                 </span>
@@ -422,15 +444,15 @@ export function GenerateTokenClient({
             </div>
 
             <p className="mt-2 text-center text-sm font-bold tracking-[0.18em]">
-              *** PAID ***
+              {t("print.paid")}
             </p>
             <p className="mt-1 text-center text-[10px]">
-              Thank you for your visit!
+              {t("print.thanks")}
             </p>
 
             <footer className="mt-3 border-t border-dashed border-black pt-2 text-center">
               <p className="text-[10px] font-bold tracking-[0.15em] uppercase">
-                Customer Copy
+                {t("print.customerCopy")}
               </p>
               <p className="mt-1 text-[10px] leading-4">
                 Created by Hassam Sheikh - 03156763080
@@ -439,19 +461,22 @@ export function GenerateTokenClient({
           </div>
 
           {/* Packing Copy */}
-          <div className="receipt-page">
+          <div
+            className="receipt-page"
+            dir={language === "ur" ? "rtl" : "ltr"}
+          >
             <header className="text-center">
               <h2 className="text-base font-bold tracking-[0.12em] uppercase">
                 {shopName}
               </h2>
               <p className="mt-0.5 text-[10px] font-bold tracking-[0.2em] uppercase">
-                Packing Copy
+                {t("print.packingCopy")}
               </p>
             </header>
 
             <div className="mt-3 border-y border-dashed border-black py-2 text-center">
               <p className="text-[10px] font-bold tracking-[0.2em] uppercase">
-                Token
+                {t("print.token")}
               </p>
               <p className="text-5xl leading-tight font-bold">
                 {tokenPrefix}
@@ -461,15 +486,21 @@ export function GenerateTokenClient({
                 {formatOrderDateTime(completedOrder.createdAt)}
               </p>
               <p className="text-[10px] uppercase">
-                {completedOrder.lines.length}{" "}
-                {completedOrder.lines.length === 1 ? "item" : "items"}
+                {t(
+                  completedOrder.lines.length === 1
+                    ? "print.itemOne"
+                    : "print.itemMany",
+                  { count: completedOrder.lines.length },
+                )}
               </p>
             </div>
 
             <div className="mt-1 divide-y divide-dashed">
               {completedOrder.lines.map((line, index) => (
                 <div key={index} className="py-1.5">
-                  <p className="text-[12px] font-bold">{line.name}</p>
+                  <p className="text-[12px] font-bold">
+                    {language === "ur" && line.nameUr ? line.nameUr : line.name}
+                  </p>
                   <p className="text-[10px] leading-4">
                     {formatReceiptQuantity(
                       line.quantity,
@@ -485,12 +516,12 @@ export function GenerateTokenClient({
             </div>
 
             <p className="mt-3 border-t border-dashed border-black pt-2 text-center text-[10px] font-bold tracking-[0.12em] uppercase">
-              Check items before packing
+              {t("print.checkItems")}
             </p>
 
             <footer className="mt-3 border-t border-dashed border-black pt-2 text-center">
               <p className="text-[10px] font-bold tracking-[0.15em] uppercase">
-                Packing Copy
+                {t("print.packingCopy")}
               </p>
               <p className="mt-1 text-[10px] leading-4">
                 Created by Hassam Sheikh - 03156763080
@@ -530,9 +561,13 @@ export function GenerateTokenClient({
     <div className="flex min-h-0 flex-1 flex-col pb-16 lg:pb-0">
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-8 xl:grid-cols-[minmax(0,1fr)_26rem]">
         <section>
-          <p className="text-sm font-semibold text-orange-600">Counter open</p>
-          <h1 className="mt-1 text-4xl font-bold tracking-tight text-stone-900">New token</h1>
-          <p className="mt-2 text-stone-500">Tap a sweet to choose how much.</p>
+          <p className="text-sm font-semibold text-orange-600">
+            {t("token.badge")}
+          </p>
+          <h1 className="mt-1 text-4xl font-bold tracking-tight text-stone-900">
+            {t("token.title")}
+          </h1>
+          <p className="mt-2 text-stone-500">{t("token.subtitle")}</p>
 
           {activeProducts.length === 0 ? (
             <div className="mt-6 rounded-2xl border-2 border-dashed border-orange-200 bg-white/70 px-6 py-14 text-center">
@@ -540,11 +575,10 @@ export function GenerateTokenClient({
                 <PackageOpen className="size-7" aria-hidden="true" />
               </span>
               <h2 className="mt-5 text-xl font-extrabold tracking-tight text-stone-900">
-                No active products
+                {t("token.noProducts")}
               </h2>
               <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-stone-500">
-                Go to Products and activate at least one item to start generating
-                tokens.
+                {t("token.noProductsHint")}
               </p>
             </div>
           ) : (
@@ -569,13 +603,13 @@ export function GenerateTokenClient({
 
       {/* mobile/tablet: order summary drawer, opened from the generate button */}
       <div className="lg:hidden">
-        <Sheet open={cartOpen} onClose={closeCart} label="Current order">
+        <Sheet open={cartOpen} onClose={closeCart} label={t("order.title")}>
           {panel(true)}
         </Sheet>
       </div>
 
       {/* quantity picker: bottom sheet on mobile, dialog on desktop */}
-      <Sheet open={!!picked} onClose={closePicker} label="Choose quantity">
+      <Sheet open={!!picked} onClose={closePicker} label={t("quantity.sheetLabel")}>
         {picked && (
           <QuantityPicker
             key={picked.product.id}
@@ -644,10 +678,14 @@ export function GenerateTokenClient({
             onClick={() => setCartOpen(true)}
             className="flex h-14 w-full items-center justify-between rounded-2xl bg-orange-600 px-5 text-white shadow-lg shadow-orange-600/25 transition active:scale-[0.99]"
           >
-            <span className="min-w-0 text-left leading-tight">
+            <span className="min-w-0 text-start leading-tight">
               <span className="block text-[11px] text-orange-100">
-                {totalItemCount(lines)} item
-                {totalItemCount(lines) > 1 ? "s" : ""}
+                {t(
+                  totalItemCount(lines) > 1
+                    ? "token.itemCountMany"
+                    : "token.itemCountOne",
+                  { count: totalItemCount(lines) },
+                )}
               </span>
               <span className="block text-lg font-bold tracking-tight tabular-nums sm:text-xl">
                 {formatMoney(totalAmount, currencySymbol)}
@@ -655,7 +693,7 @@ export function GenerateTokenClient({
             </span>
             <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold whitespace-nowrap sm:gap-2 sm:text-base">
               <Ticket className="size-5" />
-              {isOnline ? "Generate token" : "View order"}
+              {isOnline ? t("token.generate") : t("token.viewOrder")}
               <ChevronUp className="size-5" />
             </span>
           </button>

@@ -4,6 +4,7 @@ import * as React from "react"
 import { X } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
+import { useTranslation } from "@/components/language-provider"
 import { Button } from "@/components/ui/button"
 import { cn } from "cn"
 
@@ -55,6 +56,8 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
+  const { t } = useTranslation()
+
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -71,11 +74,11 @@ function DialogContent({
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button
               variant="ghost"
-              className="absolute top-2.5 right-2.5 size-11 rounded-xl text-stone-500 hover:bg-orange-50 hover:text-orange-700"
+              className="absolute top-2.5 end-2.5 size-11 rounded-xl text-stone-500 hover:bg-orange-50 hover:text-orange-700"
               size="icon"
             >
               <X className="size-5" aria-hidden="true" />
-              <span className="sr-only">Close</span>
+              <span className="sr-only">{t("common.close")}</span>
             </Button>
           </DialogPrimitive.Close>
         )}
@@ -88,7 +91,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-2 pr-10", className)}
+      className={cn("flex flex-col gap-2 pe-10", className)}
       {...props}
     />
   )
@@ -102,6 +105,8 @@ function DialogFooter({
 }: React.ComponentProps<"div"> & {
   showCloseButton?: boolean
 }) {
+  const { t } = useTranslation()
+
   return (
     <div
       data-slot="dialog-footer"
@@ -114,7 +119,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button variant="outline">Close</Button>
+          <Button variant="outline">{t("common.close")}</Button>
         </DialogPrimitive.Close>
       )}
     </div>

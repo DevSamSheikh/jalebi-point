@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 
+import { useTranslation } from "@/components/language-provider";
 import { OrderCard } from "@/components/orders/order-card";
 import { OrderStatusBadge } from "@/components/orders/order-status-badge";
 import {
@@ -32,6 +33,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { TranslationKey } from "@/lib/i18n";
+import { translateServerMessage } from "@/lib/i18n/server-messages";
 import { setOrderStatus } from "@/lib/orders/actions";
 import {
   formatMoney,
@@ -49,29 +52,32 @@ type OrdersClientProps = {
 
 type OrderFilter = "today" | "pending" | "served" | "cancelled";
 
-const filters: { id: OrderFilter; label: string }[] = [
-  { id: "today", label: "Today" },
-  { id: "pending", label: "Pending" },
-  { id: "served", label: "Served" },
-  { id: "cancelled", label: "Cancelled" },
+const filters: { id: OrderFilter; labelKey: TranslationKey }[] = [
+  { id: "today", labelKey: "orders.filterToday" },
+  { id: "pending", labelKey: "orders.filterPending" },
+  { id: "served", labelKey: "orders.filterServed" },
+  { id: "cancelled", labelKey: "orders.filterCancelled" },
 ];
 
-const emptyCopy: Record<OrderFilter, { title: string; hint: string }> = {
+const emptyCopy: Record<
+  OrderFilter,
+  { titleKey: TranslationKey; hintKey: TranslationKey }
+> = {
   today: {
-    title: "No orders today",
-    hint: "Generate a token and today's orders will show up here.",
+    titleKey: "orders.emptyTodayTitle",
+    hintKey: "orders.emptyTodayHint",
   },
   pending: {
-    title: "No pending orders",
-    hint: "Every token has been served or cancelled.",
+    titleKey: "orders.emptyPendingTitle",
+    hintKey: "orders.emptyPendingHint",
   },
   served: {
-    title: "No served orders",
-    hint: "Mark a pending token as served and it will appear here.",
+    titleKey: "orders.emptyServedTitle",
+    hintKey: "orders.emptyServedHint",
   },
   cancelled: {
-    title: "No cancelled orders",
-    hint: "Cancelled tokens will be listed here.",
+    titleKey: "orders.emptyCancelledTitle",
+    hintKey: "orders.emptyCancelledHint",
   },
 };
 
@@ -80,6 +86,7 @@ export function OrdersClient({
   itemsByOrderId,
   loadError,
 }: OrdersClientProps) {
+  const { t } = useTranslation();
   const { currencySymbol, shopName, tokenPrefix } = useShopSettings();
   const [filter, setFilter] = useState<OrderFilter>("today");
   const [query, setQuery] = useState("");
@@ -190,10 +197,10 @@ export function OrdersClient({
             <AlertCircle className="size-6" aria-hidden="true" />
           </span>
           <h2 className="mt-4 text-lg font-bold text-stone-900">
-            Orders could not load
+            {t("orders.loadError")}
           </h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-stone-600">
-            {loadError}
+            {translateServerMessage(loadError, t)}
           </p>
           <Button
             type="button"
@@ -202,7 +209,7 @@ export function OrdersClient({
             className="mt-5 h-11 gap-2 rounded-xl border-red-200 bg-white text-sm font-bold text-red-700 hover:bg-red-50"
           >
             <RefreshCw className="size-4" aria-hidden="true" />
-            Try again
+            {t("products.tryAgain")}
           </Button>
         </div>
       </article>
@@ -215,14 +222,13 @@ export function OrdersClient({
         <header className="mb-6">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-100 px-3 py-1 text-[11px] font-bold tracking-[0.12em] text-orange-700 uppercase">
             <span className="size-1.5 rounded-full bg-orange-500" />
-            Orders
+            {t("orders.badge")}
           </span>
           <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-stone-900 sm:text-4xl lg:text-[2.75rem]">
-            Orders
+            {t("orders.title")}
           </h1>
           <p className="mt-2 max-w-2xl text-base leading-7 text-stone-600 sm:text-lg">
-            Track every order from the counter to pickup without losing the
-            details.
+            {t("orders.subtitle")}
           </p>
         </header>
 
@@ -231,11 +237,10 @@ export function OrdersClient({
             <PackageOpen className="size-7" aria-hidden="true" />
           </span>
           <h2 className="mt-5 text-xl font-extrabold tracking-tight text-stone-900">
-            No orders yet
+            {t("orders.emptyTitle")}
           </h2>
           <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-stone-500">
-            Generate your first token from the Generate Token tab, and it will
-            appear here.
+            {t("orders.emptyHint")}
           </p>
         </div>
       </article>
@@ -253,8 +258,11 @@ export function OrdersClient({
               onClick={handleCloseDetail}
               className="mb-4 h-11 gap-1.5 rounded-xl px-2 text-sm font-bold text-stone-500 hover:text-stone-900"
             >
-              <ChevronLeft className="size-4" aria-hidden="true" />
-              Back to all orders
+              <ChevronLeft
+                className="size-4 rtl:-scale-x-100"
+                aria-hidden="true"
+              />
+              {t("order.backToAll")}
             </Button>
 
             <div className="space-y-4 border-b border-stone-200 pb-6">
@@ -263,26 +271,32 @@ export function OrdersClient({
                   {shopName}
                 </p>
                 <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-stone-900">
-                  Receipt
+                  {t("order.receipt")}
                 </h1>
               </div>
 
               <div className="flex items-center justify-between text-sm">
-                <span className="font-semibold text-stone-600">Receipt ID</span>
+                <span className="font-semibold text-stone-600">
+                  {t("order.receiptId")}
+                </span>
                 <span className="font-bold text-stone-900">
                   {formatTokenNumber(tokenPrefix, selectedOrder.token_number)}
                 </span>
               </div>
 
               <div className="flex items-center justify-between text-sm">
-                <span className="font-semibold text-stone-600">Date</span>
+                <span className="font-semibold text-stone-600">
+                  {t("order.date")}
+                </span>
                 <span className="font-semibold text-stone-900">
                   {formatOrderDateTime(selectedOrder.created_at)}
                 </span>
               </div>
 
               <div className="flex items-center justify-between text-sm">
-                <span className="font-semibold text-stone-600">Status</span>
+                <span className="font-semibold text-stone-600">
+                  {t("order.statusLabel")}
+                </span>
                 <OrderStatusBadge status={selectedOrder.status} />
               </div>
             </div>
@@ -296,16 +310,20 @@ export function OrdersClient({
               >
                 <div className="min-w-0 flex-1">
                   <p className="text-base font-bold text-stone-900">
-                    {item.product_name}
+                    <bdi>{item.product_name}</bdi>
                   </p>
                   <p className="mt-0.5 text-sm font-semibold text-stone-500">
-                    {formatQuantity(item.quantity, item.price_type)}
+                    <bdi>
+                      {formatQuantity(item.quantity, item.price_type)}
+                    </bdi>
                   </p>
                   <p className="mt-0.5 text-xs font-semibold text-stone-400">
-                    {formatMoney(item.unit_price, currencySymbol)} each
+                    {t("order.each", {
+                      amount: formatMoney(item.unit_price, currencySymbol),
+                    })}
                   </p>
                 </div>
-                <div className="ml-3 text-right">
+                <div className="ms-3 text-end">
                   <p className="text-base font-bold text-stone-900">
                     {formatMoney(item.line_total, currencySymbol)}
                   </p>
@@ -316,14 +334,18 @@ export function OrdersClient({
 
           <div className="border-t-2 border-dashed border-stone-200 pt-4">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-bold text-stone-600">Subtotal</span>
+              <span className="text-sm font-bold text-stone-600">
+                {t("order.subtotal")}
+              </span>
               <span className="text-base font-bold text-stone-900">
                 {formatMoney(selectedOrder.total_amount, currencySymbol)}
               </span>
             </div>
 
             <div className="mt-3 flex items-center justify-between rounded-xl bg-stone-50 px-4 py-3">
-              <span className="text-sm font-bold text-stone-800">Total</span>
+              <span className="text-sm font-bold text-stone-800">
+                {t("order.total")}
+              </span>
               <span className="text-xl font-extrabold text-stone-900">
                 {formatMoney(selectedOrder.total_amount, currencySymbol)}
               </span>
@@ -332,7 +354,7 @@ export function OrdersClient({
 
           <div className="mt-6 text-center">
             <p className="text-sm font-semibold text-stone-500">
-              Thanks for visiting! See you again soon!
+              {t("order.thanksShort")}
             </p>
             <p className="mt-4 border-t border-dashed border-stone-200 pt-4 text-[10px] font-semibold tracking-wide text-stone-400">
               Created by Hassam Sheikh - 03156763080
@@ -350,37 +372,36 @@ export function OrdersClient({
       <header className="mb-6">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-100 px-3 py-1 text-[11px] font-bold tracking-[0.12em] text-orange-700 uppercase">
           <span className="size-1.5 rounded-full bg-orange-500" />
-          Orders
+          {t("orders.badge")}
         </span>
         <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-stone-900 sm:text-4xl lg:text-[2.75rem]">
-          Orders
+          {t("orders.title")}
         </h1>
         <p className="mt-2 max-w-2xl text-base leading-7 text-stone-600 sm:text-lg">
-          Track every order from the counter to pickup without losing the
-          details.
+          {t("orders.subtitle")}
         </p>
       </header>
 
       <div className="mt-4 flex items-center gap-2">
         <div className="relative min-w-0 flex-1">
           <Search
-            className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-stone-400"
+            className="pointer-events-none absolute top-1/2 start-3.5 size-4 -translate-y-1/2 text-stone-400"
             aria-hidden="true"
           />
           <Input
             type="text"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search token or item"
-            aria-label="Search orders by token or product"
-            className="h-11 rounded-2xl border-stone-200 bg-white pr-10 pl-10 text-sm shadow-sm placeholder:text-stone-400 focus-visible:border-orange-400 focus-visible:ring-orange-500/20"
+            placeholder={t("orders.searchPlaceholder")}
+            aria-label={t("orders.searchAria")}
+            className="h-11 rounded-2xl border-stone-200 bg-white pe-10 ps-10 text-sm shadow-sm placeholder:text-stone-400 focus-visible:border-orange-400 focus-visible:ring-orange-500/20"
           />
           {query ? (
             <button
               type="button"
               onClick={() => setQuery("")}
-              aria-label="Clear search"
-              className="absolute top-1/2 right-0.5 flex size-10 -translate-y-1/2 items-center justify-center rounded-xl text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+              aria-label={t("orders.clearSearch")}
+              className="absolute top-1/2 end-0.5 flex size-10 -translate-y-1/2 items-center justify-center rounded-xl text-stone-400 hover:bg-stone-100 hover:text-stone-700"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
@@ -389,10 +410,10 @@ export function OrdersClient({
 
         <div
           role="group"
-          aria-label="Filter orders"
+          aria-label={t("orders.filterAria")}
           className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] sm:flex-none [&::-webkit-scrollbar]:hidden"
         >
-          {filters.map(({ id, label }) => {
+          {filters.map(({ id, labelKey }) => {
             const isActive = filter === id;
 
             return (
@@ -407,7 +428,7 @@ export function OrdersClient({
                     : "border-stone-200 bg-white text-stone-600 hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700"
                 }`}
               >
-                {label}
+                {t(labelKey)}
               </button>
             );
           })}
@@ -415,7 +436,10 @@ export function OrdersClient({
       </div>
 
       <p className="mt-4 text-sm font-semibold text-stone-600">
-        {visibleOrders.length} {visibleOrders.length === 1 ? "order" : "orders"}
+        {t(
+          visibleOrders.length === 1 ? "orders.countOne" : "orders.countMany",
+          { count: visibleOrders.length },
+        )}
       </p>
 
       <div className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -441,12 +465,10 @@ export function OrdersClient({
               <Search className="size-6" aria-hidden="true" />
             </span>
             <h2 className="mt-4 text-lg font-bold text-stone-900">
-              {query.trim() ? "No matching orders" : empty.title}
+              {query.trim() ? t("orders.noMatch") : t(empty.titleKey)}
             </h2>
             <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-stone-500">
-              {query.trim()
-                ? "Try a different token number or product name."
-                : empty.hint}
+              {query.trim() ? t("orders.noMatchHint") : t(empty.hintKey)}
             </p>
             {query.trim() ? (
               <Button
@@ -456,14 +478,14 @@ export function OrdersClient({
                 className="mt-5 h-11 gap-2 rounded-xl border-orange-200 bg-white text-sm font-bold text-orange-700 hover:bg-orange-50"
               >
                 <X className="size-4" aria-hidden="true" />
-                Clear search
+                {t("orders.clearSearch")}
               </Button>
             ) : null}
           </div>
         ) : null}
       </div>
 
-      <div className="pointer-events-none fixed inset-x-4 bottom-32 z-40 flex flex-col items-center gap-2 sm:inset-x-auto sm:right-6 sm:bottom-28 sm:items-end">
+      <div className="pointer-events-none fixed inset-x-4 bottom-32 z-40 flex flex-col items-center gap-2 sm:inset-x-auto sm:end-6 sm:bottom-28 sm:items-end">
         {successMessage ? (
           <div
             role="status"
@@ -471,7 +493,7 @@ export function OrdersClient({
             className="flex w-full max-w-md items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 font-semibold text-emerald-800 shadow-[0_18px_50px_-20px_rgba(6,78,59,0.45)]"
           >
             <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-            <span>{successMessage}</span>
+            <span>{translateServerMessage(successMessage, t)}</span>
           </div>
         ) : null}
 
@@ -482,7 +504,7 @@ export function OrdersClient({
             className="flex w-full max-w-md items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800 shadow-[0_18px_50px_-20px_rgba(127,29,29,0.45)]"
           >
             <AlertCircle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-            <span>{actionError}</span>
+            <span>{translateServerMessage(actionError, t)}</span>
           </div>
         ) : null}
       </div>
@@ -502,15 +524,14 @@ export function OrdersClient({
               <Trash2 className="size-5" aria-hidden="true" />
             </AlertDialogMedia>
             <AlertDialogTitle>
-              Cancel token{" "}
-              {cancelTarget
-                ? formatTokenNumber(tokenPrefix, cancelTarget.token_number)
-                : ""}
-              ?
+              {t("order.cancelTokenTitle", {
+                token: cancelTarget
+                  ? formatTokenNumber(tokenPrefix, cancelTarget.token_number)
+                  : "",
+              })}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              This marks the order as cancelled and it will not count as a sale.
-              This cannot be undone.
+              {t("order.cancelTokenBody")}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -519,7 +540,7 @@ export function OrdersClient({
               role="alert"
               className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm leading-6 text-red-800"
             >
-              {cancelError}
+              {translateServerMessage(cancelError, t)}
             </p>
           ) : null}
 
@@ -528,7 +549,7 @@ export function OrdersClient({
               disabled={isCancelling}
               className="h-11 w-full rounded-xl border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
             >
-              Keep order
+              {t("order.keepOrder")}
             </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
@@ -544,7 +565,9 @@ export function OrdersClient({
               ) : (
                 <X className="size-4" aria-hidden="true" />
               )}
-              {isCancelling ? "Cancelling..." : "Cancel order"}
+              {isCancelling
+                ? t("order.cancelling")
+                : t("order.cancelOrder")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

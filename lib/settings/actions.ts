@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { karachiDateKey, roundMoney } from "@/lib/orders/format";
+import type { Language } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import type { Settings } from "@/lib/supabase/database.types";
 
@@ -25,6 +25,30 @@ export async function getSettings(): Promise<Settings | null> {
   }
 
   return data;
+}
+
+export type LanguageResult = { ok: boolean; message?: string };
+
+/** Stores the chosen UI language on the single settings row. */
+export async function updateLanguage(
+  language: Language,
+): Promise<LanguageResult> {
+  if (language !== "en" && language !== "ur") {
+    return { ok: false, message: "Unsupported language." };
+  }
+
+  const supabase = await createClient();
+
+  const { error } = await supabase
+    .from("settings")
+    .update({ language })
+    .eq("id", 1);
+
+  if (error) {
+    return { ok: false, message: "Could not save the language." };
+  }
+
+  return { ok: true };
 }
 
 export type UpdateSettingsInput = {
@@ -150,51 +174,3 @@ export async function changeOwnerPassword(
   return { ok: true, message: "Password updated successfully." };
 }
 
-export type DailyClosingSummary = {
-  dateKey: string;
-  totalOrders: number;
-  servedOrders: number;
-  cancelledOrders: number;
-  totalSales: number;
-  totalExpenses: number;
-  netProfit: number;
-};
-
-export async function getDailyClosing(): Promise<DailyClosingSummary> {
-  const dateKey = karachiDateKey();
-  const supabase = await createClient();
-
-  const [ordersResult, expensesResult] = await Promise.all([
-    supabase
-      .from("orders")
-      .select("status, total_amount")
-      .eq("order_date", dateKey),
-    supabase
-      .from("expenses")
-      .select("amount")
-      .eq("expense_date", dateKey),
-  ]);
-
-  const orders = ordersResult.data ?? [];
-  const expenses = expensesResult.data ?? [];
-
-  const totalSales = roundMoney(
-    orders
-      .filter((order) => order.status !== "cancelled")
-      .reduce((sum, order) => sum + order.total_amount, 0),
-  );
-  const totalExpenses = roundMoney(
-    expenses.reduce((sum, expense) => sum + expense.amount, 0),
-  );
-
-  return {
-    dateKey,
-    totalOrders: orders.length,
-    servedOrders: orders.filter((order) => order.status === "served").length,
-    cancelledOrders: orders.filter((order) => order.status === "cancelled")
-      .length,
-    totalSales,
-    totalExpenses,
-    netProfit: totalSales - totalExpenses,
-  };
-}

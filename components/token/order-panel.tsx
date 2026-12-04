@@ -2,7 +2,9 @@
 
 import { AlertCircle, Loader2, Minus, Plus, ShoppingBag, Ticket, Trash2 } from "lucide-react";
 
+import { useTranslation } from "@/components/language-provider";
 import { useShopSettings } from "@/components/shop-settings-provider";
+import { productDisplayName } from "@/lib/products/format";
 
 import {
   formatMoney,
@@ -38,17 +40,27 @@ export function OrderPanel({
   onClear,
   onGenerate,
 }: Props) {
+  const { language, t } = useTranslation();
   const { currencySymbol } = useShopSettings();
   const empty = items.length === 0;
   const itemCount = totalItemCount(items);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className={`flex shrink-0 items-center justify-between gap-2 pb-1.5 pt-4 pl-5 ${inSheet ? "pr-14" : "pr-5"}`}>
+      <div className={`flex shrink-0 items-center justify-between gap-2 pb-1.5 pt-4 ps-5 ${inSheet ? "pe-14" : "pe-5"}`}>
         <div className="min-w-0">
-          <h2 className="text-lg font-bold tracking-tight text-stone-900">Current order</h2>
+          <h2 className="text-lg font-bold tracking-tight text-stone-900">
+            {t("order.title")}
+          </h2>
           <p className="text-xs text-stone-500">
-            {empty ? "Nothing added yet" : `${itemCount} item${itemCount > 1 ? "s" : ""}`}
+            {empty
+              ? t("order.emptyCount")
+              : t(
+                  itemCount > 1
+                    ? "order.itemCountMany"
+                    : "order.itemCountOne",
+                  { count: itemCount },
+                )}
           </p>
         </div>
         {!empty && (
@@ -56,7 +68,7 @@ export function OrderPanel({
             onClick={onClear}
             className="min-h-11 shrink-0 rounded-full px-3 text-sm font-semibold text-red-600 hover:bg-red-50"
           >
-            Clear
+            {t("order.clear")}
           </button>
         )}
       </div>
@@ -65,8 +77,8 @@ export function OrderPanel({
         {empty ? (
           <div className="grid place-items-center gap-2 py-8 text-center text-stone-500">
             <ShoppingBag className="size-9 text-orange-300" />
-            <p className="font-medium text-stone-700">No items yet</p>
-            <p className="text-sm">Tap a sweet to choose its quantity.</p>
+            <p className="font-medium text-stone-700">{t("order.noItems")}</p>
+            <p className="text-sm">{t("order.noItemsHint")}</p>
           </div>
         ) : (
           <ul className="divide-y divide-orange-100">
@@ -77,11 +89,15 @@ export function OrderPanel({
                 <li key={line.id} className="flex items-center gap-3 py-2">
                   <button
                     onClick={() => onEdit(line.id)}
-                    className="min-w-0 flex-1 rounded-lg py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+                    className="min-w-0 flex-1 rounded-lg py-1 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
                   >
-                    <p className="truncate text-sm font-semibold">{product.name}</p>
+                    <p className="truncate text-sm font-semibold">
+                      {productDisplayName(product, language)}
+                    </p>
                     <p className="truncate text-xs text-stone-500">
-                      {mode === "plate" ? "tap to edit" : `${formatQty(line, currencySymbol)} · tap to edit`}
+                      {mode === "plate"
+                        ? t("order.tapToEdit")
+                        : `${formatQty(line, currencySymbol)} · ${t("order.tapToEdit")}`}
                     </p>
                     <p className="mt-1 text-sm font-bold text-stone-900 tabular-nums">
                       {formatMoney(lineTotal(line), currencySymbol)}
@@ -90,7 +106,15 @@ export function OrderPanel({
                   <div className="flex shrink-0 items-center gap-1 rounded-full border border-orange-200 bg-orange-50/60 p-1">
                     <button
                       onClick={() => onStep(line.id, -1)}
-                      aria-label={quantity <= step ? `Remove ${product.name}` : `Decrease ${product.name}`}
+                      aria-label={
+                        quantity <= step
+                          ? t("order.remove", {
+                              name: productDisplayName(product, language),
+                            })
+                          : t("order.decrease", {
+                              name: productDisplayName(product, language),
+                            })
+                      }
                       className="grid size-11 place-items-center rounded-full bg-white text-stone-700 shadow-sm hover:bg-orange-100"
                     >
                       {quantity <= step ? (
@@ -104,7 +128,9 @@ export function OrderPanel({
                     </span>
                     <button
                       onClick={() => onStep(line.id, 1)}
-                      aria-label={`Increase ${product.name}`}
+                      aria-label={t("order.increase", {
+                        name: productDisplayName(product, language),
+                      })}
                       className="grid size-11 place-items-center rounded-full bg-white text-orange-700 shadow-sm hover:bg-orange-100"
                     >
                       <Plus className="size-4" />
@@ -129,7 +155,7 @@ export function OrderPanel({
           </div>
         )}
         <div className="mb-3 flex items-baseline justify-between">
-          <span className="text-stone-500">Total</span>
+          <span className="text-stone-500">{t("order.total")}</span>
           <span className="text-2xl font-extrabold tracking-tight text-stone-900">
             {formatMoney(total, currencySymbol)}
           </span>
@@ -142,18 +168,18 @@ export function OrderPanel({
           {busy ? (
             <>
               <Loader2 className="size-5 animate-spin" aria-hidden="true" />
-              Saving…
+              {t("order.saving")}
             </>
           ) : (
             <>
               <Ticket className="size-5" />
-              {offline ? "No internet connection" : "Payment received & generate token"}
+              {offline ? t("order.offline") : t("order.payment")}
             </>
           )}
         </button>
         {offline && !empty ? (
           <p className="mt-2 text-center text-xs font-semibold text-red-700">
-            Reconnect to generate a token.
+            {t("order.reconnect")}
           </p>
         ) : null}
       </div>

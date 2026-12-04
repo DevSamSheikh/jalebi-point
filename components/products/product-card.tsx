@@ -2,10 +2,12 @@
 
 import { Loader2, Pencil, Trash2 } from "lucide-react";
 
+import { useTranslation } from "@/components/language-provider";
 import { useShopSettings } from "@/components/shop-settings-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { formatProductPrice } from "@/lib/products/format";
+import { formatMoney } from "@/lib/orders/format";
+import { productDisplayName } from "@/lib/products/format";
 import type { Product } from "@/lib/supabase/database.types";
 
 type ProductCardProps = {
@@ -25,8 +27,10 @@ export function ProductCard({
   onDelete,
   onToggle,
 }: ProductCardProps) {
+  const { language, t } = useTranslation();
   const { currencySymbol } = useShopSettings();
   const isActive = product.is_active;
+  const displayName = productDisplayName(product, language);
 
   return (
     <Card
@@ -40,18 +44,17 @@ export function ProductCard({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="truncate text-lg font-extrabold tracking-tight text-stone-900">
-              {product.name}
+              {displayName}
             </h2>
             <p
               className={`mt-1 text-base font-bold ${
                 isActive ? "text-orange-700" : "text-stone-500"
               }`}
             >
-              {formatProductPrice(
-                product.price,
-                product.price_type,
-                currencySymbol,
-              )}
+              {formatMoney(product.price, currencySymbol)}{" "}
+              {product.price_type === "kg"
+                ? t("token.perKg")
+                : t("token.perPlate")}
             </p>
           </div>
 
@@ -68,7 +71,7 @@ export function ProductCard({
               }`}
               aria-hidden="true"
             />
-            {isActive ? "Active" : "Inactive"}
+            {isActive ? t("product.active") : t("product.inactive")}
           </span>
         </div>
 
@@ -76,10 +79,13 @@ export function ProductCard({
           type="button"
           role="switch"
           aria-checked={isActive}
-          aria-label={`${isActive ? "Deactivate" : "Activate"} ${product.name}`}
+          aria-label={t(
+            isActive ? "product.deactivate" : "product.activate",
+            { name: displayName },
+          )}
           onClick={() => onToggle(product)}
           disabled={toggleDisabled}
-          className="mt-5 flex min-h-11 w-full items-center gap-3 rounded-xl bg-orange-50/70 px-3 py-2 text-left ring-1 ring-orange-100 transition-colors hover:bg-orange-50 focus-visible:ring-2 focus-visible:ring-orange-500/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-70"
+          className="mt-5 flex min-h-11 w-full items-center gap-3 rounded-xl bg-orange-50/70 px-3 py-2 text-start ring-1 ring-orange-100 transition-colors hover:bg-orange-50 focus-visible:ring-2 focus-visible:ring-orange-500/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-70"
         >
           <span
             className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
@@ -89,17 +95,21 @@ export function ProductCard({
           >
             <span
               className={`block size-5 rounded-full bg-white shadow-sm ring-1 ring-black/5 transition-transform ${
-                isActive ? "translate-x-6" : "translate-x-1"
+                isActive
+                  ? "translate-x-6 rtl:-translate-x-6"
+                  : "translate-x-1 rtl:-translate-x-1"
               }`}
             />
           </span>
 
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-bold text-stone-800">
-              {isActive ? "Available" : "Not available"}
+              {isActive ? t("product.available") : t("product.notAvailable")}
             </span>
             <span className="block text-xs leading-5 text-stone-500">
-              {isActive ? "Shown on the counter" : "Hidden from new orders"}
+              {isActive
+                ? t("product.shownOnCounter")
+                : t("product.hiddenFromOrders")}
             </span>
           </span>
 
@@ -119,7 +129,7 @@ export function ProductCard({
             className="h-11 gap-2 rounded-xl border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 hover:text-orange-700"
           >
             <Pencil className="size-4" aria-hidden="true" />
-            Edit
+            {t("common.edit")}
           </Button>
           <Button
             type="button"
@@ -128,7 +138,7 @@ export function ProductCard({
             className="h-11 gap-2 rounded-xl text-sm font-bold"
           >
             <Trash2 className="size-4" aria-hidden="true" />
-            Delete
+            {t("common.delete")}
           </Button>
         </div>
       </CardContent>

@@ -26,6 +26,7 @@ export type CartLine = {
 /** A saved order line shown on the token screen. */
 export type ReceiptLine = {
   name: string;
+  nameUr?: string | null;
   priceType: PriceType;
   mode?: OrderMode; // for display: amount mode shows Rs, weight shows weight
   unitPrice: number;

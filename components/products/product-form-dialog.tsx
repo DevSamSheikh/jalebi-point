@@ -10,6 +10,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 
+import { useTranslation } from "@/components/language-provider";
 import { useShopSettings } from "@/components/shop-settings-provider";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,6 +22,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { translateServerMessage } from "@/lib/i18n/server-messages";
 import { saveProduct } from "@/lib/products/actions";
 import type { ProductFormState } from "@/lib/products/types";
 import type { Product } from "@/lib/supabase/database.types";
@@ -45,6 +47,7 @@ export function ProductFormDialog({
     saveProduct,
     initialState,
   );
+  const { t } = useTranslation();
   const { currencySymbol } = useShopSettings();
   const isEditing = Boolean(product);
 
@@ -67,15 +70,19 @@ export function ProductFormDialog({
         <DialogHeader>
           <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-orange-100 px-3 py-1 text-[11px] font-bold tracking-[0.12em] text-orange-700 uppercase">
             <Sparkles className="size-3.5" aria-hidden="true" />
-            {isEditing ? "Edit product" : "New product"}
+            {isEditing
+              ? t("productForm.editBadge")
+              : t("productForm.newBadge")}
           </span>
           <DialogTitle>
-            {isEditing ? `Edit ${product?.name}` : "Add a product"}
+            {isEditing
+              ? t("productForm.editTitle", { name: product?.name ?? "" })
+              : t("productForm.addTitle")}
           </DialogTitle>
           <DialogDescription>
             {isEditing
-              ? "Update the name, price, or how this product is sold."
-              : "Add a sweet to the menu with its price in Pakistani Rupees."}
+              ? t("productForm.editHint")
+              : t("productForm.addHint")}
           </DialogDescription>
         </DialogHeader>
 
@@ -89,14 +96,14 @@ export function ProductFormDialog({
               htmlFor="product-name"
               className="block text-sm font-bold text-stone-800"
             >
-              Product name
+              {t("productForm.name")}
             </label>
             <Input
               id="product-name"
               name="name"
               type="text"
               defaultValue={product?.name ?? ""}
-              placeholder="e.g. Jalebi"
+              placeholder={t("productForm.namePlaceholder")}
               required
               maxLength={100}
               autoComplete="off"
@@ -107,13 +114,38 @@ export function ProductFormDialog({
 
           <div className="space-y-2">
             <label
+              htmlFor="product-name-ur"
+              className="block text-sm font-bold text-stone-800"
+            >
+              {t("productForm.nameUr")}
+            </label>
+            <Input
+              id="product-name-ur"
+              name="name_ur"
+              type="text"
+              lang="ur"
+              dir="rtl"
+              defaultValue={product?.name_ur ?? ""}
+              placeholder={t("productForm.nameUrPlaceholder")}
+              maxLength={100}
+              autoComplete="off"
+              disabled={isPending}
+              className="h-12 rounded-xl border-orange-200 bg-orange-50/40 px-3.5 text-base shadow-sm placeholder:text-stone-400 focus-visible:border-orange-500 focus-visible:ring-orange-500/25"
+            />
+            <p className="text-xs leading-5 text-stone-500">
+              {t("productForm.nameUrHint")}
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <label
               htmlFor="product-price"
               className="block text-sm font-bold text-stone-800"
             >
-              Price
+              {t("productForm.price")}
             </label>
             <div className="relative">
-              <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm font-extrabold text-stone-500">
+              <span className="pointer-events-none absolute top-1/2 start-3.5 -translate-y-1/2 text-sm font-extrabold text-stone-500">
                 {currencySymbol}
               </span>
               <Input
@@ -127,17 +159,17 @@ export function ProductFormDialog({
                 placeholder="1200"
                 required
                 disabled={isPending}
-                className="h-12 rounded-xl border-orange-200 bg-orange-50/40 pr-3.5 pl-10 text-base shadow-sm placeholder:text-stone-400 focus-visible:border-orange-500 focus-visible:ring-orange-500/25"
+                className="h-12 rounded-xl border-orange-200 bg-orange-50/40 ps-10 pe-3.5 text-base shadow-sm placeholder:text-stone-400 focus-visible:border-orange-500 focus-visible:ring-orange-500/25"
               />
             </div>
             <p className="text-xs leading-5 text-stone-500">
-              Enter the price for one kilogram or one plate.
+              {t("productForm.priceHint")}
             </p>
           </div>
 
           <fieldset className="space-y-2">
             <legend className="text-sm font-bold text-stone-800">
-              Price type
+              {t("productForm.priceType")}
             </legend>
             <div className="grid grid-cols-2 gap-3">
               <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-orange-200 bg-orange-50/40 px-3 text-sm font-bold text-stone-700 transition-colors hover:bg-orange-50 focus-within:ring-2 focus-within:ring-orange-500/30 has-[:checked]:border-orange-500 has-[:checked]:bg-orange-100 has-[:checked]:text-orange-800">
@@ -151,7 +183,7 @@ export function ProductFormDialog({
                   className="sr-only"
                 />
                 <Scale className="size-5" aria-hidden="true" />
-                Per Kg
+                {t("quantity.perKg")}
               </label>
 
               <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-orange-200 bg-orange-50/40 px-3 text-sm font-bold text-stone-700 transition-colors hover:bg-orange-50 focus-within:ring-2 focus-within:ring-orange-500/30 has-[:checked]:border-orange-500 has-[:checked]:bg-orange-100 has-[:checked]:text-orange-800">
@@ -165,7 +197,7 @@ export function ProductFormDialog({
                   className="sr-only"
                 />
                 <UtensilsCrossed className="size-5" aria-hidden="true" />
-                Per Plate
+                {t("quantity.perPlate")}
               </label>
             </div>
           </fieldset>
@@ -180,7 +212,7 @@ export function ProductFormDialog({
                 className="mt-0.5 size-5 shrink-0"
                 aria-hidden="true"
               />
-              <span>{state.message}</span>
+              <span>{translateServerMessage(state.message, t)}</span>
             </div>
           ) : null}
 
@@ -192,7 +224,7 @@ export function ProductFormDialog({
               disabled={isPending}
               className="h-11 w-full rounded-xl border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
             >
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               type="submit"
@@ -205,10 +237,10 @@ export function ProductFormDialog({
                 <Save className="size-5" aria-hidden="true" />
               )}
               {isPending
-                ? "Saving..."
+                ? t("productForm.saving")
                 : isEditing
-                  ? "Save changes"
-                  : "Add product"}
+                  ? t("productForm.saveChanges")
+                  : t("productForm.add")}
             </Button>
           </DialogFooter>
         </form>

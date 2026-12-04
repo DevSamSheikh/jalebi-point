@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { Scale, Trash2, UtensilsCrossed } from "lucide-react";
 
+import { useTranslation } from "@/components/language-provider";
 import { useShopSettings } from "@/components/shop-settings-provider";
-import { formatMoney, formatQuantity, formatWeight, round3, roundMoney } from "@/lib/orders/format";
-import { formatProductPrice } from "@/lib/products/format";
+import { formatMoney, formatWeight, round3, roundMoney } from "@/lib/orders/format";
+import { productDisplayName } from "@/lib/products/format";
 import type { OrderMode } from "./cart-utils";
 import type { Product } from "@/lib/supabase/database.types";
 
@@ -42,6 +43,7 @@ export function QuantityPicker({
   onRemove,
   onClose,
 }: Props) {
+  const { language, t } = useTranslation();
   const { currencySymbol } = useShopSettings();
   const isKg = product.price_type === "kg";
   const editing =
@@ -132,14 +134,20 @@ export function QuantityPicker({
 
   return (
     <>
-      <div className="shrink-0 pt-5 pb-3 pr-14 pl-5">
+      <div className="shrink-0 pt-5 pb-3 pe-14 ps-5">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-100 px-3 py-1 text-xs font-semibold text-orange-700">
           {isKg ? <Scale className="size-3.5" /> : <UtensilsCrossed className="size-3.5" />}
-          {isKg ? "Per Kg" : "Per Plate"}
+          {isKg ? t("quantity.perKg") : t("quantity.perPlate")}
         </span>
-        <h2 className="mt-2 text-2xl font-bold tracking-tight text-stone-900">{product.name}</h2>
+        <h2 className="mt-2 text-2xl font-bold tracking-tight text-stone-900">
+          {productDisplayName(product, language)}
+        </h2>
         <p className="mt-1 text-sm text-stone-500">
-          {formatProductPrice(product.price, product.price_type, currencySymbol)}. Tap a quick option or enter your own.
+          {t("quantity.hint", {
+            price: `${formatMoney(product.price, currencySymbol)} ${
+              isKg ? t("token.perKg") : t("token.perPlate")
+            }`,
+          })}
         </p>
       </div>
 
@@ -147,7 +155,9 @@ export function QuantityPicker({
         {isKg ? (
           <>
             <section>
-              <h3 className="mb-2 text-sm font-semibold text-stone-700">Quick amount</h3>
+              <h3 className="mb-2 text-sm font-semibold text-stone-700">
+                {t("quantity.quickAmount")}
+              </h3>
               <div className="grid grid-cols-4 gap-2">
                 {AMOUNTS.map((a) => (
                   <button
@@ -162,7 +172,9 @@ export function QuantityPicker({
               </div>
             </section>
             <section>
-              <h3 className="mb-2 text-sm font-semibold text-stone-700">Quick weight</h3>
+              <h3 className="mb-2 text-sm font-semibold text-stone-700">
+                {t("quantity.quickWeight")}
+              </h3>
               <div className="grid grid-cols-4 gap-2">
                 {WEIGHTS.map((w) => (
                   <button key={w} onClick={() => pick(`q:${w}`, "weight", w)} className={chip(picked === `q:${w}`)}>
@@ -172,7 +184,9 @@ export function QuantityPicker({
               </div>
             </section>
             <section>
-              <h3 className="mb-2 text-sm font-semibold text-stone-700">Or enter a custom amount</h3>
+              <h3 className="mb-2 text-sm font-semibold text-stone-700">
+                {t("quantity.customAmount")}
+              </h3>
               <div className="grid grid-cols-2 rounded-2xl bg-orange-50 p-1">
                 {(["rupees", "kg"] as Mode[]).map((m) => (
                   <button
@@ -182,7 +196,7 @@ export function QuantityPicker({
                       mode === m ? "bg-white text-orange-700 shadow-sm" : "text-stone-600"
                     }`}
                   >
-                    {m === "kg" ? "Kg" : "Rupees"}
+                    {m === "kg" ? t("quantity.kg") : t("quantity.rupees")}
                   </button>
                 ))}
               </div>
@@ -201,11 +215,15 @@ export function QuantityPicker({
                   aria-invalid={customInvalid}
                   className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-stone-400"
                 />
-                {mode === "kg" && <span className="text-sm font-semibold text-stone-500">Kg</span>}
+                {mode === "kg" && (
+                  <span className="text-sm font-semibold text-stone-500">
+                    {t("quantity.kg")}
+                  </span>
+                )}
               </div>
               {customInvalid ? (
                 <p className="mt-1.5 text-xs font-semibold text-red-700">
-                  Enter a number greater than 0.
+                  {t("quantity.invalidNumber")}
                 </p>
               ) : null}
             </section>
@@ -213,7 +231,9 @@ export function QuantityPicker({
         ) : (
           <>
             <section>
-              <h3 className="mb-2 text-sm font-semibold text-stone-700">Quick quantity</h3>
+              <h3 className="mb-2 text-sm font-semibold text-stone-700">
+                {t("quantity.quickQuantity")}
+              </h3>
               <div className="grid grid-cols-5 gap-2">
                 {COUNTS.map((c) => (
                   <button key={c} onClick={() => pick(`q:${c}`, "weight", c)} className={chip(picked === `q:${c}`)}>
@@ -223,7 +243,9 @@ export function QuantityPicker({
               </div>
             </section>
             <section>
-              <h3 className="mb-2 text-sm font-semibold text-stone-700">Or enter a custom quantity</h3>
+              <h3 className="mb-2 text-sm font-semibold text-stone-700">
+                {t("quantity.customQuantity")}
+              </h3>
               <div className="flex h-12 items-center gap-2 rounded-2xl border border-orange-200 bg-orange-50/40 px-4 focus-within:ring-2 focus-within:ring-orange-500">
                 <input
                   value={custom}
@@ -234,11 +256,13 @@ export function QuantityPicker({
                   aria-invalid={customInvalid}
                   className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-stone-400"
                 />
-                <span className="text-sm font-semibold text-stone-500">plates</span>
+                <span className="text-sm font-semibold text-stone-500">
+                  {t("quantity.plates")}
+                </span>
               </div>
               {customInvalid ? (
                 <p className="mt-1.5 text-xs font-semibold text-red-700">
-                  Enter a quantity greater than 0.
+                  {t("quantity.invalidQuantity")}
                 </p>
               ) : null}
             </section>
@@ -252,10 +276,10 @@ export function QuantityPicker({
             {isKg
               ? weightGrams > 0
                 ? `${formatWeight(weightGrams / 1000)}${amount ? ` (${formatMoney(amount, currencySymbol)})` : ""}`
-                : "Pick a quantity"
+                : t("quantity.pick")
               : qty > 0
-                ? formatQuantity(qty, "plate")
-                : "Pick a quantity"}
+                ? `${qty} ${t(qty === 1 ? "quantity.plateOne" : "quantity.plates")}`
+                : t("quantity.pick")}
           </span>
           <span className="text-xl font-extrabold tracking-tight text-stone-900">
             {isKg
@@ -277,7 +301,9 @@ export function QuantityPicker({
           {editing && (
             <button
               onClick={onRemove}
-              aria-label={`Remove ${product.name}`}
+              aria-label={t("quantity.remove", {
+                name: productDisplayName(product, language),
+              })}
               className="grid size-12 shrink-0 place-items-center rounded-2xl border border-red-200 bg-white text-red-600 hover:bg-red-50"
             >
               <Trash2 className="size-5" />
@@ -287,14 +313,14 @@ export function QuantityPicker({
             onClick={onClose}
             className="h-12 rounded-2xl border border-orange-200 bg-white px-5 font-semibold text-stone-700 hover:bg-orange-50"
           >
-            Cancel
+            {t("common.cancel")}
           </button>
           <button
             onClick={submit}
             disabled={!canSubmit}
             className="h-12 flex-1 rounded-2xl bg-orange-600 font-semibold text-white transition hover:bg-orange-700 disabled:bg-orange-200"
           >
-            {editing ? "Update order" : "Add to order"}
+            {editing ? t("quantity.updateOrder") : t("quantity.addToOrder")}
           </button>
         </div>
       </div>

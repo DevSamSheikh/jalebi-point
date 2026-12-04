@@ -27,6 +27,7 @@ import {
   YAxis,
 } from "recharts";
 
+import { useTranslation } from "@/components/language-provider";
 import { useShopSettings } from "@/components/shop-settings-provider";
 import {
   AlertDialog,
@@ -49,6 +50,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import type { TranslationKey } from "@/lib/i18n";
+import { translateServerMessage } from "@/lib/i18n/server-messages";
 import {
   Select,
   SelectContent,
@@ -83,25 +86,43 @@ const EXPENSE_CATEGORIES = ["Ingredients", "Gas", "Staff", "Other"] as const;
 
 const PERIODS: {
   id: TimePeriod;
-  label: string;
-  mobileLabel: string;
-  shortLabel: string;
+  labelKey: TranslationKey;
+  mobileKey: TranslationKey;
+  shortKey: TranslationKey;
 }[] = [
-  { id: "today", label: "Today", mobileLabel: "Today", shortLabel: "today" },
-  { id: "week", label: "This Week", mobileLabel: "Week", shortLabel: "this week" },
+  {
+    id: "today",
+    labelKey: "revenue.today",
+    mobileKey: "revenue.today",
+    shortKey: "revenue.rangeToday",
+  },
+  {
+    id: "week",
+    labelKey: "revenue.week",
+    mobileKey: "revenue.weekShort",
+    shortKey: "revenue.rangeWeek",
+  },
   {
     id: "month",
-    label: "This Month",
-    mobileLabel: "Month",
-    shortLabel: "this month",
+    labelKey: "revenue.month",
+    mobileKey: "revenue.monthShort",
+    shortKey: "revenue.rangeMonth",
   },
   {
     id: "custom",
-    label: "Custom",
-    mobileLabel: "Custom",
-    shortLabel: "in this range",
+    labelKey: "revenue.custom",
+    mobileKey: "revenue.custom",
+    shortKey: "revenue.rangeCustom",
   },
 ];
+
+const CATEGORY_KEYS: Record<(typeof EXPENSE_CATEGORIES)[number], TranslationKey> =
+  {
+    Ingredients: "expense.categoryIngredients",
+    Gas: "expense.categoryGas",
+    Staff: "expense.categoryStaff",
+    Other: "expense.categoryOther",
+  };
 
 const dayLabelFormatter = new Intl.DateTimeFormat("en-PK", {
   timeZone: "UTC",
@@ -148,6 +169,7 @@ type SalesTooltipProps = {
 };
 
 function SalesTooltip({ active, label, payload }: SalesTooltipProps) {
+  const { t } = useTranslation();
   const { currencySymbol } = useShopSettings();
 
   if (!active || !payload || payload.length === 0) {
@@ -172,7 +194,7 @@ function SalesTooltip({ active, label, payload }: SalesTooltipProps) {
         <p className="flex items-center justify-between gap-6 text-sm font-bold text-stone-900">
           <span className="flex items-center gap-1.5">
             <span className="size-2 rounded-full bg-orange-600" />
-            Sales
+            {t("revenue.sales")}
           </span>
           <span className="tabular-nums">
             {formatMoney(sales, currencySymbol)}
@@ -181,7 +203,7 @@ function SalesTooltip({ active, label, payload }: SalesTooltipProps) {
         <p className="flex items-center justify-between gap-6 text-sm font-semibold text-stone-600">
           <span className="flex items-center gap-1.5">
             <span className="size-2 rounded-full bg-red-400" />
-            Expenses
+            {t("revenue.expenses")}
           </span>
           <span className="tabular-nums">
             {formatMoney(expenses, currencySymbol)}
@@ -196,6 +218,7 @@ export function RevenueClient({
   initialPeriod,
   initialData,
 }: RevenueClientProps) {
+  const { t } = useTranslation();
   const { currencySymbol } = useShopSettings();
   const [period, setPeriod] = useState<TimePeriod>(initialPeriod);
   const [data, setData] = useState<RevenueData>(initialData);
@@ -265,12 +288,12 @@ export function RevenueClient({
 
   function applyCustomRange() {
     if (!draftStart || !draftEnd) {
-      setDateError("Pick both a start and an end date.");
+      setDateError(t("dateRange.errorBoth"));
       return;
     }
 
     if (draftStart > draftEnd) {
-      setDateError("The start date must be on or before the end date.");
+      setDateError(t("dateRange.errorOrder"));
       return;
     }
 
@@ -340,7 +363,7 @@ export function RevenueClient({
     const amount = Number(expenseForm.amount);
 
     if (!expenseForm.title.trim()) {
-      setExpenseError("Enter an expense title.");
+      setExpenseError(t("expense.errorTitle"));
       return;
     }
 
@@ -349,12 +372,12 @@ export function RevenueClient({
       !Number.isFinite(amount) ||
       amount <= 0
     ) {
-      setExpenseError("Enter an amount greater than 0.");
+      setExpenseError(t("expense.errorAmount"));
       return;
     }
 
     if (!expenseForm.expenseDate) {
-      setExpenseError("Choose an expense date.");
+      setExpenseError(t("expense.errorDate"));
       return;
     }
 
@@ -383,9 +406,7 @@ export function RevenueClient({
 
       closeExpenseDialog();
       setSuccessMessage(
-        wasEditing
-          ? "Expense updated successfully."
-          : "Expense added successfully.",
+        wasEditing ? t("expense.updated") : t("expense.added"),
       );
       void loadRevenue(period, customRange ?? undefined);
     } else {
@@ -407,7 +428,7 @@ export function RevenueClient({
 
     if (result.ok) {
       setDeleteTarget(null);
-      setSuccessMessage("Expense deleted successfully.");
+      setSuccessMessage(t("expense.deleted"));
       void loadRevenue(period, customRange ?? undefined);
     } else {
       setDeleteError(result.message);
@@ -437,42 +458,47 @@ export function RevenueClient({
 
   const summaryCards = [
     {
-      label: "Sales",
+      label: t("revenue.sales"),
       value: formatMoney(metrics.totalSales, currencySymbol),
-      note: periodCopy.shortLabel,
+      note: t(periodCopy.shortKey),
       icon: DollarSign,
       iconClass: "bg-orange-100 text-orange-700",
       valueClass: "text-stone-900",
     },
     {
-      label: "Orders",
+      label: t("revenue.orders"),
       value: String(metrics.totalOrders),
       note:
         metrics.totalOrders > 0
-          ? `${formatMoney(metrics.averageOrder, currencySymbol)} avg / order`
-          : "No orders yet",
+          ? t("revenue.avgOrder", {
+              amount: formatMoney(metrics.averageOrder, currencySymbol),
+            })
+          : t("revenue.noOrdersYet"),
       icon: PackageOpen,
       iconClass: "bg-amber-100 text-amber-700",
       valueClass: "text-stone-900",
     },
     {
-      label: "Expenses",
+      label: t("revenue.expenses"),
       value: formatMoney(metrics.totalExpenses, currencySymbol),
       note:
         expenses.length > 0
-          ? `${expenses.length} ${expenses.length === 1 ? "entry" : "entries"}`
-          : "No expenses yet",
+          ? t(
+              expenses.length === 1 ? "revenue.entryOne" : "revenue.entryMany",
+              { count: expenses.length },
+            )
+          : t("revenue.noExpensesYet"),
       icon: TrendingDown,
       iconClass: "bg-red-100 text-red-700",
       valueClass: "text-stone-900",
     },
     {
-      label: "Net Profit",
+      label: t("revenue.netProfit"),
       value: formatMoney(metrics.netProfit, currencySymbol),
       note:
         metrics.totalSales > 0
-          ? `${profitMargin}% of sales`
-          : "No sales yet",
+          ? t("revenue.ofSales", { percent: profitMargin })
+          : t("revenue.noSalesYet"),
       icon: TrendingUp,
       iconClass:
         metrics.netProfit >= 0
@@ -489,13 +515,13 @@ export function RevenueClient({
         <div className="min-w-0">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-100 px-3 py-1 text-[11px] font-bold tracking-[0.12em] text-orange-700 uppercase">
             <span className="size-1.5 rounded-full bg-orange-500" />
-            Analytics
+            {t("revenue.badge")}
           </span>
           <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-stone-900 sm:text-4xl lg:text-[2.75rem]">
-            Revenue
+            {t("revenue.title")}
           </h1>
           <p className="mt-2 max-w-2xl text-base leading-7 text-stone-600 sm:text-lg">
-            Sales, expenses and profit from the counter, in one place.
+            {t("revenue.subtitle")}
           </p>
         </div>
       </header>
@@ -503,7 +529,7 @@ export function RevenueClient({
       <div className="mt-6 flex items-center gap-2">
         <div
           role="group"
-          aria-label="Select revenue period"
+          aria-label={t("revenue.periodAria")}
           className="flex min-w-0 flex-1 gap-1 rounded-2xl border border-orange-100 bg-white p-1 shadow-[0_16px_40px_-34px_rgba(124,45,18,0.5)]"
         >
           {PERIODS.map((option) => {
@@ -521,8 +547,8 @@ export function RevenueClient({
                     : "text-stone-600 hover:bg-orange-50 hover:text-orange-700"
                 }`}
               >
-                <span className="sm:hidden">{option.mobileLabel}</span>
-                <span className="hidden sm:inline">{option.label}</span>
+                <span className="sm:hidden">{t(option.mobileKey)}</span>
+                <span className="hidden sm:inline">{t(option.labelKey)}</span>
               </button>
             );
           })}
@@ -534,7 +560,7 @@ export function RevenueClient({
           size="icon"
           onClick={handleRefresh}
           disabled={isLoading}
-          aria-label="Refresh revenue data"
+          aria-label={t("revenue.refresh")}
           className="size-12 shrink-0 rounded-2xl border-orange-100 bg-white text-stone-600 hover:bg-orange-50 hover:text-orange-700"
         >
           <RefreshCw
@@ -548,7 +574,9 @@ export function RevenueClient({
         <CalendarDays className="size-3.5" aria-hidden="true" />
         <span>{rangeLabel}</span>
         {isLoading ? (
-          <span className="text-orange-700">· Updating…</span>
+          <span className="text-orange-700">
+            · {t("revenue.updating")}
+          </span>
         ) : null}
       </div>
 
@@ -591,20 +619,20 @@ export function RevenueClient({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-stone-900 sm:text-lg">
-                Daily Sales
+                {t("revenue.dailySales")}
               </h2>
               <p className="mt-0.5 text-xs font-semibold text-stone-500 sm:text-sm">
-                Sales against expenses · {rangeLabel}
+                {t("revenue.salesVsExpenses", { range: rangeLabel })}
               </p>
             </div>
             <div className="flex items-center gap-3 text-[11px] font-bold text-stone-600 sm:text-xs">
               <span className="flex items-center gap-1.5">
                 <span className="size-2.5 rounded-full bg-orange-600" />
-                Sales
+                {t("revenue.sales")}
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="size-2.5 rounded-full bg-red-300" />
-                Expenses
+                {t("revenue.expenses")}
               </span>
             </div>
           </div>
@@ -647,14 +675,14 @@ export function RevenueClient({
                   />
                   <Bar
                     dataKey="sales"
-                    name="Sales"
+                    name={t("revenue.sales")}
                     fill="#ea580c"
                     radius={[6, 6, 0, 0]}
                     maxBarSize={28}
                   />
                   <Bar
                     dataKey="expenses"
-                    name="Expenses"
+                    name={t("revenue.expenses")}
                     fill="#fca5a5"
                     radius={[6, 6, 0, 0]}
                     maxBarSize={28}
@@ -668,11 +696,12 @@ export function RevenueClient({
                 <TrendingUp className="size-5" aria-hidden="true" />
               </span>
               <p className="mt-3 text-sm font-bold text-stone-900">
-                Nothing sold {periodCopy.shortLabel}
+                {t("revenue.nothingSold", {
+                  range: t(periodCopy.shortKey),
+                })}
               </p>
               <p className="mt-1 max-w-xs text-xs leading-5 font-semibold text-stone-500">
-                Sales and expenses will appear here once the first token is
-                generated.
+                {t("revenue.chartEmptyHint")}
               </p>
             </div>
           )}
@@ -681,7 +710,7 @@ export function RevenueClient({
         {/* Top products */}
         <section className="rounded-2xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
           <h2 className="text-base font-bold text-stone-900 sm:text-lg">
-            Top selling products
+            {t("revenue.topProducts")}
           </h2>
 
           {topProducts.length === 0 ? (
@@ -690,10 +719,10 @@ export function RevenueClient({
                 <PackageOpen className="size-5" aria-hidden="true" />
               </span>
               <p className="mt-3 text-sm font-bold text-stone-900">
-                No products sold
+                {t("revenue.noProductsSold")}
               </p>
               <p className="mt-1 max-w-[14rem] text-xs leading-5 font-semibold text-stone-500">
-                Your best selling sweets will be ranked here.
+                {t("revenue.topProductsHint")}
               </p>
             </div>
           ) : (
@@ -722,7 +751,7 @@ export function RevenueClient({
                         product.quantitySold,
                         product.priceType,
                       )}{" "}
-                      sold
+                      {t("revenue.sold")}
                     </span>
                   </div>
 
@@ -741,12 +770,19 @@ export function RevenueClient({
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-base font-bold text-stone-900 sm:text-lg">
-              Expenses
+              {t("revenue.expenses")}
             </h2>
             <p className="mt-0.5 text-xs font-semibold text-stone-500 sm:text-sm">
               {expenses.length > 0
-                ? `${expenses.length} ${expenses.length === 1 ? "entry" : "entries"} · ${formatMoney(metrics.totalExpenses, currencySymbol)}`
-                : `Nothing recorded ${periodCopy.shortLabel}`}
+                ? `${t(
+                    expenses.length === 1
+                      ? "revenue.entryOne"
+                      : "revenue.entryMany",
+                    { count: expenses.length },
+                  )} · ${formatMoney(metrics.totalExpenses, currencySymbol)}`
+                : t("revenue.nothingRecorded", {
+                    range: t(periodCopy.shortKey),
+                  })}
             </p>
           </div>
           <Button
@@ -755,17 +791,17 @@ export function RevenueClient({
             className="h-11 shrink-0 gap-1.5 rounded-xl bg-orange-700 px-3.5 text-sm font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:px-4"
           >
             <Plus className="size-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Add</span>
+            <span className="hidden sm:inline">{t("revenue.add")}</span>
           </Button>
         </div>
 
         {expenses.length === 0 ? (
           <div className="mt-4 flex h-32 flex-col items-center justify-center rounded-xl border-2 border-dashed border-orange-100 bg-orange-50/30 px-4 text-center">
             <p className="text-sm font-bold text-stone-900">
-              No expenses recorded
+              {t("revenue.noExpensesTitle")}
             </p>
             <p className="mt-1 text-xs font-semibold text-stone-500">
-              Add ingredients, gas or staff costs to see the real profit.
+              {t("revenue.noExpensesHint")}
             </p>
           </div>
         ) : (
@@ -784,13 +820,17 @@ export function RevenueClient({
                       {expense.title}
                     </p>
                     <p className="truncate text-[11px] font-semibold text-stone-500">
-                      {expense.category} ·{" "}
-                      {formatDayLabel(expense.expense_date)}
+                      {t(
+                        CATEGORY_KEYS[
+                          expense.category as keyof typeof CATEGORY_KEYS
+                        ] ?? "expense.categoryOther",
+                      )}{" "}
+                      · {formatDayLabel(expense.expense_date)}
                     </p>
                   </div>
                 </div>
 
-                <div className="ml-auto flex items-center gap-1">
+                <div className="ms-auto flex items-center gap-1">
                   <p className="text-sm font-extrabold text-stone-900 tabular-nums">
                     {formatMoney(expense.amount, currencySymbol)}
                   </p>
@@ -802,7 +842,9 @@ export function RevenueClient({
                     className="rounded-xl text-stone-500 hover:bg-orange-100 hover:text-orange-700"
                   >
                     <Pencil className="size-4" aria-hidden="true" />
-                    <span className="sr-only">Edit {expense.title}</span>
+                    <span className="sr-only">
+                      {t("revenue.editExpenseAria", { title: expense.title })}
+                    </span>
                   </Button>
                   <Button
                     type="button"
@@ -815,7 +857,9 @@ export function RevenueClient({
                     className="rounded-xl text-stone-500 hover:bg-red-50 hover:text-red-700"
                   >
                     <Trash2 className="size-4" aria-hidden="true" />
-                    <span className="sr-only">Delete {expense.title}</span>
+                    <span className="sr-only">
+                      {t("revenue.deleteExpenseAria", { title: expense.title })}
+                    </span>
                   </Button>
                 </div>
               </li>
@@ -835,12 +879,14 @@ export function RevenueClient({
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {editingExpense ? "Edit Expense" : "Add Expense"}
+              {editingExpense
+                ? t("expense.editTitle")
+                : t("expense.addTitle")}
             </DialogTitle>
             <DialogDescription>
               {editingExpense
-                ? "Update the expense details below."
-                : "Enter the expense details below."}
+                ? t("expense.editHint")
+                : t("expense.addHint")}
             </DialogDescription>
           </DialogHeader>
 
@@ -850,7 +896,7 @@ export function RevenueClient({
                 htmlFor="expense-title"
                 className="mb-1.5 block text-sm font-bold text-stone-800"
               >
-                Title
+                {t("expense.title")}
               </label>
               <Input
                 id="expense-title"
@@ -858,7 +904,7 @@ export function RevenueClient({
                 onChange={(e) =>
                   setExpenseForm({ ...expenseForm, title: e.target.value })
                 }
-                placeholder="e.g., Sugar purchase"
+                placeholder={t("expense.titlePlaceholder")}
                 required
                 className="h-11 rounded-xl border-orange-200 bg-orange-50/40"
               />
@@ -869,7 +915,7 @@ export function RevenueClient({
                 htmlFor="expense-amount"
                 className="mb-1.5 block text-sm font-bold text-stone-800"
               >
-                Amount (Rs)
+                {t("expense.amount")}
               </label>
               <Input
                 id="expense-amount"
@@ -892,7 +938,7 @@ export function RevenueClient({
                 htmlFor="expense-category"
                 className="mb-1.5 block text-sm font-bold text-stone-800"
               >
-                Category
+                {t("expense.category")}
               </label>
               <Select
                 value={expenseForm.category}
@@ -906,7 +952,7 @@ export function RevenueClient({
                 <SelectContent>
                   {EXPENSE_CATEGORIES.map((category) => (
                     <SelectItem key={category} value={category}>
-                      {category}
+                      {t(CATEGORY_KEYS[category])}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -918,7 +964,7 @@ export function RevenueClient({
                 htmlFor="expense-date"
                 className="mb-1.5 block text-sm font-bold text-stone-800"
               >
-                Date
+                {t("expense.date")}
               </label>
               <Input
                 id="expense-date"
@@ -941,7 +987,7 @@ export function RevenueClient({
                   className="mt-0.5 size-4 shrink-0"
                   aria-hidden="true"
                 />
-                <span>{expenseError}</span>
+                <span>{translateServerMessage(expenseError, t)}</span>
               </div>
             )}
           </div>
@@ -954,7 +1000,7 @@ export function RevenueClient({
               disabled={isSavingExpense}
               className="h-11 w-full rounded-xl border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
             >
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               type="button"
@@ -968,12 +1014,12 @@ export function RevenueClient({
                     className="size-4 animate-spin"
                     aria-hidden="true"
                   />
-                  Saving...
+                  {t("expense.saving")}
                 </>
               ) : editingExpense ? (
-                "Save Changes"
+                t("expense.saveChanges")
               ) : (
-                "Add Expense"
+                t("expense.add")
               )}
             </Button>
           </DialogFooter>
@@ -995,14 +1041,16 @@ export function RevenueClient({
               <Trash2 className="size-5" aria-hidden="true" />
             </AlertDialogMedia>
             <AlertDialogTitle>
-              Delete “{deleteTarget?.title ?? ""}”?
+              {t("expense.deleteTitle", {
+                title: deleteTarget?.title ?? "",
+              })}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              This removes{" "}
-              {deleteTarget
-                ? formatMoney(deleteTarget.amount, currencySymbol)
-                : "this expense"}{" "}
-              from your records. This cannot be undone.
+              {t("expense.deleteBody", {
+                amount: deleteTarget
+                  ? formatMoney(deleteTarget.amount, currencySymbol)
+                  : "",
+              })}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -1011,7 +1059,7 @@ export function RevenueClient({
               role="alert"
               className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm leading-6 text-red-800"
             >
-              {deleteError}
+              {translateServerMessage(deleteError, t)}
             </p>
           ) : null}
 
@@ -1020,7 +1068,7 @@ export function RevenueClient({
               disabled={isDeletingExpense}
               className="h-11 w-full rounded-xl border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
             >
-              Keep expense
+              {t("expense.keep")}
             </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
@@ -1036,7 +1084,9 @@ export function RevenueClient({
               ) : (
                 <Trash2 className="size-4" aria-hidden="true" />
               )}
-              {isDeletingExpense ? "Deleting..." : "Delete expense"}
+              {isDeletingExpense
+                ? t("expense.deleting")
+                : t("expense.deleteAction")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1054,11 +1104,8 @@ export function RevenueClient({
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Custom date range</DialogTitle>
-            <DialogDescription>
-              Pick the first and last day to include in sales, expenses, and
-              profit.
-            </DialogDescription>
+            <DialogTitle>{t("dateRange.title")}</DialogTitle>
+            <DialogDescription>{t("dateRange.hint")}</DialogDescription>
           </DialogHeader>
 
           <div className="grid grid-cols-2 gap-3">
@@ -1067,7 +1114,7 @@ export function RevenueClient({
                 htmlFor="revenue-start"
                 className="mb-1.5 block text-sm font-bold text-stone-800"
               >
-                From
+                {t("dateRange.from")}
               </label>
               <Input
                 id="revenue-start"
@@ -1084,7 +1131,7 @@ export function RevenueClient({
                 htmlFor="revenue-end"
                 className="mb-1.5 block text-sm font-bold text-stone-800"
               >
-                To
+                {t("dateRange.to")}
               </label>
               <Input
                 id="revenue-end"
@@ -1113,20 +1160,20 @@ export function RevenueClient({
               onClick={() => setDateDialogOpen(false)}
               className="h-11 w-full rounded-xl border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
             >
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               type="button"
               onClick={applyCustomRange}
               className="h-11 w-full rounded-xl bg-orange-700 text-sm font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:w-auto"
             >
-              Apply range
+              {t("dateRange.apply")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <div className="pointer-events-none fixed inset-x-4 bottom-32 z-40 flex flex-col items-center gap-2 sm:inset-x-auto sm:right-6 sm:bottom-28 sm:items-end">
+      <div className="pointer-events-none fixed inset-x-4 bottom-32 z-40 flex flex-col items-center gap-2 sm:inset-x-auto sm:end-6 sm:bottom-28 sm:items-end">
         {successMessage ? (
           <div
             role="status"
@@ -1137,7 +1184,7 @@ export function RevenueClient({
               className="mt-0.5 size-5 shrink-0"
               aria-hidden="true"
             />
-            <span>{successMessage}</span>
+            <span>{translateServerMessage(successMessage, t)}</span>
           </div>
         ) : null}
       </div>

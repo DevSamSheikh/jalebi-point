@@ -61,6 +61,7 @@ export async function saveProduct(
   }
 
   const name = String(formData.get("name") ?? "").trim();
+  const nameUr = String(formData.get("name_ur") ?? "").trim() || null;
 
   if (!name) {
     return { status: "error", message: "Enter a product name." };
@@ -70,6 +71,13 @@ export async function saveProduct(
     return {
       status: "error",
       message: `Product names must be ${MAX_NAME_LENGTH} characters or fewer.`,
+    };
+  }
+
+  if (nameUr && nameUr.length > MAX_NAME_LENGTH) {
+    return {
+      status: "error",
+      message: `Urdu names must be ${MAX_NAME_LENGTH} characters or fewer.`,
     };
   }
 
@@ -107,6 +115,7 @@ export async function saveProduct(
   if (id === null) {
     const { error } = await supabase.from("products").insert({
       name,
+      name_ur: nameUr,
       price: normalizedPrice,
       price_type: rawPriceType,
     });
@@ -119,6 +128,7 @@ export async function saveProduct(
       .from("products")
       .update({
         name,
+        name_ur: nameUr,
         price: normalizedPrice,
         price_type: rawPriceType,
       })

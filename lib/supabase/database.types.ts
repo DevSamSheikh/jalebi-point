@@ -30,6 +30,7 @@ export type Database = {
         Row: {
           id: number;
           name: string;
+          name_ur: string | null;
           price: number;
           price_type: PriceType;
           is_active: boolean;
@@ -38,6 +39,7 @@ export type Database = {
         Insert: {
           id?: number;
           name: string;
+          name_ur?: string | null;
           price: number;
           price_type: PriceType;
           is_active?: boolean;
@@ -46,6 +48,7 @@ export type Database = {
         Update: {
           id?: number;
           name?: string;
+          name_ur?: string | null;
           price?: number;
           price_type?: PriceType;
           is_active?: boolean;
@@ -140,24 +143,75 @@ export type Database = {
         };
         Relationships: [];
       };
+      daily_closings: {
+        Row: {
+          id: number;
+          closing_date: string;
+          total_sales: number;
+          total_orders: number;
+          served_orders: number;
+          pending_orders: number;
+          cancelled_orders: number;
+          total_expenses: number;
+          net_profit: number;
+          opening_cash: number;
+          counted_cash: number;
+          difference: number;
+          closed_at: string;
+        };
+        Insert: {
+          id?: number;
+          closing_date: string;
+          total_sales: number;
+          total_orders: number;
+          served_orders: number;
+          pending_orders: number;
+          cancelled_orders: number;
+          total_expenses: number;
+          net_profit: number;
+          opening_cash?: number;
+          counted_cash?: number;
+          difference?: number;
+          closed_at?: string;
+        };
+        Update: {
+          id?: number;
+          closing_date?: string;
+          total_sales?: number;
+          total_orders?: number;
+          served_orders?: number;
+          pending_orders?: number;
+          cancelled_orders?: number;
+          total_expenses?: number;
+          net_profit?: number;
+          opening_cash?: number;
+          counted_cash?: number;
+          difference?: number;
+          closed_at?: string;
+        };
+        Relationships: [];
+      };
       settings: {
         Row: {
           id: number;
           shop_name: string;
           currency_symbol: string;
           token_prefix: string;
+          language: "en" | "ur";
         };
         Insert: {
           id?: number;
           shop_name: string;
           currency_symbol: string;
           token_prefix: string;
+          language?: "en" | "ur";
         };
         Update: {
           id?: number;
           shop_name?: string;
           currency_symbol?: string;
           token_prefix?: string;
+          language?: "en" | "ur";
         };
         Relationships: [];
       };
@@ -185,3 +239,5 @@ export type Order = Database["public"]["Tables"]["orders"]["Row"];
 export type OrderItem = Database["public"]["Tables"]["order_items"]["Row"];
 export type Expense = Database["public"]["Tables"]["expenses"]["Row"];
 export type Settings = Database["public"]["Tables"]["settings"]["Row"];
+export type DailyClosing =
+  Database["public"]["Tables"]["daily_closings"]["Row"];

@@ -3,6 +3,7 @@
 import { Loader2, LogOut } from "lucide-react";
 import { useFormStatus } from "react-dom";
 
+import { useTranslation } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
 import { logout } from "@/lib/auth/actions";
 
@@ -12,6 +13,7 @@ type LogoutButtonProps = {
 
 function LogoutSubmitButton({ variant = "default" }: LogoutButtonProps) {
   const { pending } = useFormStatus();
+  const { t } = useTranslation();
 
   if (variant === "compact") {
     return (
@@ -21,12 +23,12 @@ function LogoutSubmitButton({ variant = "default" }: LogoutButtonProps) {
         size="sm"
         disabled={pending}
         className="h-8 w-8 shrink-0 gap-0 p-0 text-stone-500 hover:bg-orange-100 hover:text-orange-700"
-        aria-label="Logout"
+        aria-label={t("common.logout")}
       >
         {pending ? (
           <Loader2 className="size-4 animate-spin" aria-hidden="true" />
         ) : (
-          <LogOut className="size-4" aria-hidden="true" />
+          <LogOut className="size-4 rtl:-scale-x-100" aria-hidden="true" />
         )}
       </Button>
     );
@@ -42,9 +44,12 @@ function LogoutSubmitButton({ variant = "default" }: LogoutButtonProps) {
       {pending ? (
         <Loader2 className="size-4 animate-spin sm:size-5" aria-hidden="true" />
       ) : (
-        <LogOut className="size-4 sm:size-5" aria-hidden="true" />
+        <LogOut
+          className="size-4 rtl:-scale-x-100 sm:size-5"
+          aria-hidden="true"
+        />
       )}
-      {pending ? "Signing out..." : "Logout"}
+      {pending ? t("common.signingOut") : t("common.logout")}
     </Button>
   );
 }

@@ -3,6 +3,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 
+import { useTranslation } from "@/components/language-provider";
+
 function SheetDialog({
   onClose,
   label,
@@ -12,6 +14,7 @@ function SheetDialog({
   label: string;
   children: ReactNode;
 }) {
+  const { t } = useTranslation();
   const [shown, setShown] = useState(false);
 
   useEffect(() => {
@@ -50,8 +53,8 @@ function SheetDialog({
         <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-stone-200 md:hidden" />
         <button
           onClick={onClose}
-          aria-label="Close"
-          className="absolute right-2 top-2 grid size-11 place-items-center rounded-full text-stone-500 hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+          aria-label={t("common.close")}
+          className="absolute end-2 top-2 grid size-11 place-items-center rounded-full text-stone-500 hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
         >
           <X className="size-5" />
         </button>

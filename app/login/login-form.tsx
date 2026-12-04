@@ -4,7 +4,9 @@ import { useActionState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertCircle, Loader2, Lock, LogIn, Mail } from "lucide-react";
 
+import { useTranslation } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
+import { translateServerMessage } from "@/lib/i18n/server-messages";
 import { Input } from "@/components/ui/input";
 import { login } from "@/lib/auth/actions";
 import { getSafeNextPath } from "@/lib/auth/redirects";
@@ -13,6 +15,7 @@ import type { LoginState } from "@/lib/auth/types";
 const initialState: LoginState = { error: null };
 
 export function LoginForm() {
+  const { t } = useTranslation();
   const searchParams = useSearchParams();
   const nextPath = getSafeNextPath(searchParams.get("next"));
   const [state, formAction, isPending] = useActionState(login, initialState);
@@ -26,11 +29,11 @@ export function LoginForm() {
           htmlFor="email"
           className="block text-sm font-bold text-stone-800"
         >
-          Email address
+          {t("login.email")}
         </label>
         <div className="relative">
           <Mail
-            className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-stone-400"
+            className="pointer-events-none absolute top-1/2 start-3.5 size-5 -translate-y-1/2 text-stone-400"
             aria-hidden="true"
           />
           <Input
@@ -39,10 +42,10 @@ export function LoginForm() {
             type="email"
             autoComplete="email"
             inputMode="email"
-            placeholder="owner@example.com"
+            placeholder={t("login.emailPlaceholder")}
             required
             disabled={isPending}
-            className="h-12 rounded-xl border-orange-200 bg-orange-50/40 pl-11 text-base shadow-sm placeholder:text-stone-400 focus-visible:border-orange-500 focus-visible:ring-orange-500/25"
+            className="h-12 rounded-xl border-orange-200 bg-orange-50/40 ps-11 text-base shadow-sm placeholder:text-stone-400 focus-visible:border-orange-500 focus-visible:ring-orange-500/25"
           />
         </div>
       </div>
@@ -52,11 +55,11 @@ export function LoginForm() {
           htmlFor="password"
           className="block text-sm font-bold text-stone-800"
         >
-          Password
+          {t("login.password")}
         </label>
         <div className="relative">
           <Lock
-            className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-stone-400"
+            className="pointer-events-none absolute top-1/2 start-3.5 size-5 -translate-y-1/2 text-stone-400"
             aria-hidden="true"
           />
           <Input
@@ -64,10 +67,10 @@ export function LoginForm() {
             name="password"
             type="password"
             autoComplete="current-password"
-            placeholder="Enter your password"
+            placeholder={t("login.passwordPlaceholder")}
             required
             disabled={isPending}
-            className="h-12 rounded-xl border-orange-200 bg-orange-50/40 pl-11 text-base shadow-sm placeholder:text-stone-400 focus-visible:border-orange-500 focus-visible:ring-orange-500/25"
+            className="h-12 rounded-xl border-orange-200 bg-orange-50/40 ps-11 text-base shadow-sm placeholder:text-stone-400 focus-visible:border-orange-500 focus-visible:ring-orange-500/25"
           />
         </div>
       </div>
@@ -82,7 +85,7 @@ export function LoginForm() {
             className="mt-0.5 size-5 shrink-0"
             aria-hidden="true"
           />
-          <span>{state.error}</span>
+          <span>{translateServerMessage(state.error, t)}</span>
         </div>
       ) : null}
 
@@ -95,12 +98,12 @@ export function LoginForm() {
         {isPending ? (
           <>
             <Loader2 className="size-5 animate-spin" aria-hidden="true" />
-            Signing in...
+            {t("login.signingIn")}
           </>
         ) : (
           <>
-            <LogIn className="size-5" aria-hidden="true" />
-            Sign in
+            <LogIn className="size-5 rtl:-scale-x-100" aria-hidden="true" />
+            {t("login.signIn")}
           </>
         )}
       </Button>

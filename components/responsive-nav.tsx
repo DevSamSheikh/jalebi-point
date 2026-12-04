@@ -7,19 +7,23 @@ import { cn } from "@/lib/utils";
 import { navigationItems } from "@/lib/navigation";
 import { LogoutButton } from "@/components/logout-button";
 
-export function ResponsiveNav() {
+type ResponsiveNavProps = {
+  shopName: string;
+};
+
+export function ResponsiveNav({ shopName }: ResponsiveNavProps) {
   const pathname = usePathname();
 
   return (
     <>
-      {/* Desktop Side Navigation */}
+      {/* Desktop Top Navigation */}
       <nav
         aria-label="Main navigation"
-        className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-50 lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-orange-100 lg:bg-white lg:shadow-[4_0_32px_-16px_rgba(124,45,18,0.15)]"
+        className="hidden lg:fixed lg:inset-x-0 lg:top-0 lg:z-50 lg:flex lg:h-20 lg:flex-col lg:border-b lg:border-orange-100 lg:bg-white lg:shadow-[0_4px_32px_-16px_rgba(124,45,18,0.15)]"
       >
-        <div className="flex h-full flex-col">
-          <div className="flex h-20 items-center gap-3 border-b border-orange-100 px-6">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-orange-600 text-white shadow-lg shadow-orange-600/20">
+        <div className="flex h-full items-center justify-between px-8">
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-orange-500 to-orange-600 text-white shadow-lg shadow-orange-600/20">
               <svg
                 className="size-5"
                 fill="none"
@@ -36,7 +40,7 @@ export function ResponsiveNav() {
             </span>
             <div className="min-w-0">
               <span className="block truncate text-lg font-extrabold tracking-tight text-stone-900">
-                Jalebi Point
+                {shopName}
               </span>
               <span className="block text-xs font-medium text-stone-500">
                 Shop manager
@@ -44,7 +48,7 @@ export function ResponsiveNav() {
             </div>
           </div>
 
-          <div className="flex-1 space-y-1 px-3 py-4">
+          <div className="flex items-center gap-1">
             {navigationItems.map((item) => {
               const isActive =
                 pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -56,59 +60,48 @@ export function ResponsiveNav() {
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2",
+                    "group flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2",
                     isActive
                       ? "bg-orange-50 text-orange-700"
                       : "text-stone-600 hover:bg-orange-50/70 hover:text-orange-700",
                   )}
                 >
-                  <span
-                    className={cn(
-                      "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors",
-                      isActive
-                        ? "bg-orange-600 text-white shadow-sm shadow-orange-600/30"
-                        : "text-stone-400 group-hover:text-orange-600",
-                    )}
-                  >
-                    <Icon
-                      className="size-5"
-                      strokeWidth={isActive ? 2.4 : 2}
-                      aria-hidden="true"
-                    />
-                  </span>
+                  <Icon
+                    className="size-5"
+                    strokeWidth={isActive ? 2.4 : 2}
+                    aria-hidden="true"
+                  />
                   <span className="truncate">{item.label}</span>
                 </Link>
               );
             })}
           </div>
 
-          <div className="border-t border-orange-100 px-6 py-4">
-            <div className="flex items-center gap-3 rounded-xl bg-orange-50 px-3 py-2.5">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-orange-100 text-orange-700">
-                <svg
-                  className="size-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  strokeWidth={2}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-                  />
-                </svg>
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold text-stone-900">
-                  Owner
-                </p>
-                <p className="truncate text-xs font-medium text-stone-500">
-                  Admin account
-                </p>
-              </div>
-              <LogoutButton variant="compact" />
+          <div className="flex items-center gap-3 rounded-xl bg-orange-50 px-3 py-2.5">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-orange-100 text-orange-700">
+              <svg
+                className="size-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                />
+              </svg>
             </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-bold text-stone-900">
+                Owner
+              </p>
+              <p className="truncate text-xs font-medium text-stone-500">
+                Admin account
+              </p>
+            </div>
+            <LogoutButton variant="compact" />
           </div>
         </div>
       </nav>

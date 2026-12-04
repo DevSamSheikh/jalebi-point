@@ -40,10 +40,14 @@ export async function createExpense(
 
   const parsedAmount = Number(amount);
 
-  if (!Number.isFinite(parsedAmount) || parsedAmount < 0 || parsedAmount > MAX_AMOUNT) {
+  if (
+    !Number.isFinite(parsedAmount) ||
+    parsedAmount <= 0 ||
+    parsedAmount > MAX_AMOUNT
+  ) {
     return {
       ok: false,
-      message: "Amount must be a valid number between 0 and 9,999,999,999.99.",
+      message: "Amount must be greater than 0.",
     };
   }
 
@@ -108,10 +112,14 @@ export async function updateExpense(
 
   const parsedAmount = Number(amount);
 
-  if (!Number.isFinite(parsedAmount) || parsedAmount < 0 || parsedAmount > MAX_AMOUNT) {
+  if (
+    !Number.isFinite(parsedAmount) ||
+    parsedAmount <= 0 ||
+    parsedAmount > MAX_AMOUNT
+  ) {
     return {
       ok: false,
-      message: "Amount must be a valid number between 0 and 9,999,999,999.99.",
+      message: "Amount must be greater than 0.",
     };
   }
 

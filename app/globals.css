@@ -150,13 +150,12 @@
   }
 
   .receipt-page {
-    padding: 10px;
-    min-height: 100vh;
-    page-break-after: always;
+    padding: 8px 10px 12px;
   }
 
-  .page-break {
-    page-break-after: always;
+  /* Exactly one page per copy, no trailing blank page. */
+  .receipt-page + .receipt-page {
+    break-before: page;
   }
 
   .thermal-receipt .border-b {

@@ -7,12 +7,9 @@ export const metadata: Metadata = {
   title: "Orders",
 };
 
-export const instant = false;
 
 export default async function OrdersPage() {
-  const { orders, itemsByOrderId } = await getOrdersWithItems();
-
-  const loadError = null;
+  const { orders, itemsByOrderId, loadError } = await getOrdersWithItems();
 
   return (
     <OrdersClient

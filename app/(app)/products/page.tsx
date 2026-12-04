@@ -10,7 +10,6 @@ export const metadata: Metadata = {
 // The product list is read from Supabase with the signed-in session on every
 // request, so this authenticated route intentionally blocks instead of
 // prerendering a shell without data.
-export const instant = false;
 
 export default async function ProductsPage() {
   const supabase = await createClient();

@@ -1,17 +1,44 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
-  Clock,
+  ChevronLeft,
+  Loader2,
   PackageOpen,
   RefreshCw,
+  Search,
+  Trash2,
   X,
 } from "lucide-react";
 
+import { OrderCard } from "@/components/orders/order-card";
+import { OrderStatusBadge } from "@/components/orders/order-status-badge";
+import {
+  formatTokenNumber,
+  useShopSettings,
+} from "@/components/shop-settings-provider";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogMedia,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { formatMoney, formatOrderDateTime, formatQuantity } from "@/lib/orders/format";
+import { Input } from "@/components/ui/input";
+import { setOrderStatus } from "@/lib/orders/actions";
+import {
+  formatMoney,
+  formatOrderDateTime,
+  formatQuantity,
+  karachiDateKey,
+} from "@/lib/orders/format";
 import type { Order, OrderItem } from "@/lib/supabase/database.types";
 
 type OrdersClientProps = {
@@ -20,29 +47,31 @@ type OrdersClientProps = {
   loadError: string | null;
 };
 
-type OrderStatus = "pending" | "served" | "cancelled";
+type OrderFilter = "today" | "pending" | "served" | "cancelled";
 
-const statusConfig: Record<
-  OrderStatus,
-  { label: string; bgColor: string; textColor: string; icon: typeof Clock }
-> = {
+const filters: { id: OrderFilter; label: string }[] = [
+  { id: "today", label: "Today" },
+  { id: "pending", label: "Pending" },
+  { id: "served", label: "Served" },
+  { id: "cancelled", label: "Cancelled" },
+];
+
+const emptyCopy: Record<OrderFilter, { title: string; hint: string }> = {
+  today: {
+    title: "No orders today",
+    hint: "Generate a token and today's orders will show up here.",
+  },
   pending: {
-    label: "Pending",
-    bgColor: "bg-orange-100",
-    textColor: "text-orange-700",
-    icon: Clock,
+    title: "No pending orders",
+    hint: "Every token has been served or cancelled.",
   },
   served: {
-    label: "Served",
-    bgColor: "bg-emerald-100",
-    textColor: "text-emerald-700",
-    icon: CheckCircle2,
+    title: "No served orders",
+    hint: "Mark a pending token as served and it will appear here.",
   },
   cancelled: {
-    label: "Cancelled",
-    bgColor: "bg-red-100",
-    textColor: "text-red-700",
-    icon: X,
+    title: "No cancelled orders",
+    hint: "Cancelled tokens will be listed here.",
   },
 };
 
@@ -51,18 +80,111 @@ export function OrdersClient({
   itemsByOrderId,
   loadError,
 }: OrdersClientProps) {
+  const { currencySymbol, shopName, tokenPrefix } = useShopSettings();
+  const [filter, setFilter] = useState<OrderFilter>("today");
+  const [query, setQuery] = useState("");
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
+  const [updatingId, setUpdatingId] = useState<number | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
+  const [isCancelling, setIsCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const todayKey = useMemo(() => karachiDateKey(), []);
+
+  const visibleOrders = useMemo(() => {
+    const search = query.trim().toLowerCase();
+
+    return orders.filter((order) => {
+      const matchesFilter =
+        filter === "today"
+          ? order.order_date === todayKey
+          : order.status === filter;
+
+      if (!matchesFilter) {
+        return false;
+      }
+
+      if (!search) {
+        return true;
+      }
+
+      if (
+        String(order.token_number) === search ||
+        `#${order.token_number}` === search ||
+        formatTokenNumber(tokenPrefix, order.token_number).toLowerCase() ===
+          search
+      ) {
+        return true;
+      }
+
+      return (itemsByOrderId[order.id] ?? []).some((item) =>
+        item.product_name.toLowerCase().includes(search),
+      );
+    });
+  }, [orders, itemsByOrderId, filter, query, todayKey, tokenPrefix]);
 
   const selectedOrder = orders.find((order) => order.id === selectedOrderId);
   const selectedItems = selectedOrderId ? itemsByOrderId[selectedOrderId] ?? [] : [];
+
+  useEffect(() => {
+    if (!successMessage) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => setSuccessMessage(null), 4000);
+
+    return () => window.clearTimeout(timer);
+  }, [successMessage]);
 
   function handleCloseDetail() {
     setSelectedOrderId(null);
   }
 
+  async function handleMarkServed(order: Order) {
+    if (updatingId !== null) {
+      return;
+    }
+
+    setUpdatingId(order.id);
+    setActionError(null);
+
+    const result = await setOrderStatus(order.id, "served");
+
+    setUpdatingId(null);
+
+    if (result.ok) {
+      setSuccessMessage(result.message);
+    } else {
+      setActionError(result.message);
+    }
+  }
+
+  async function handleConfirmCancel() {
+    if (!cancelTarget || isCancelling) {
+      return;
+    }
+
+    setIsCancelling(true);
+    setCancelError(null);
+
+    const result = await setOrderStatus(cancelTarget.id, "cancelled");
+
+    setIsCancelling(false);
+
+    if (result.ok) {
+      setCancelTarget(null);
+      setActionError(null);
+      setSuccessMessage(result.message);
+    } else {
+      setCancelError(result.message);
+    }
+  }
+
   if (loadError) {
     return (
-      <article className="mx-auto w-full max-w-4xl">
+      <article className="mx-auto w-full max-w-7xl">
         <div className="rounded-2xl border border-red-200 bg-red-50 px-5 py-8 text-center sm:px-8">
           <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-red-100 text-red-700">
             <AlertCircle className="size-6" aria-hidden="true" />
@@ -89,7 +211,7 @@ export function OrdersClient({
 
   if (orders.length === 0) {
     return (
-      <article className="mx-auto w-full max-w-4xl">
+      <article className="mx-auto w-full max-w-7xl">
         <header className="mb-6">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-100 px-3 py-1 text-[11px] font-bold tracking-[0.12em] text-orange-700 uppercase">
             <span className="size-1.5 rounded-full bg-orange-500" />
@@ -121,10 +243,6 @@ export function OrdersClient({
   }
 
   if (selectedOrder && selectedItems.length > 0) {
-    const status = selectedOrder.status as OrderStatus;
-    const config = statusConfig[status];
-    const StatusIcon = config.icon;
-
     return (
       <article className="mx-auto w-full max-w-md">
         <div className="rounded-3xl border-2 border-stone-200 bg-white p-6 shadow-[0_24px_60px_-34px_rgba(0,0,0,0.15)] sm:p-8">
@@ -133,22 +251,27 @@ export function OrdersClient({
               type="button"
               variant="ghost"
               onClick={handleCloseDetail}
-              className="mb-4 h-8 gap-1 text-xs font-bold text-stone-500 hover:text-stone-900"
+              className="mb-4 h-11 gap-1.5 rounded-xl px-2 text-sm font-bold text-stone-500 hover:text-stone-900"
             >
-              <RefreshCw className="size-3.5" aria-hidden="true" />
+              <ChevronLeft className="size-4" aria-hidden="true" />
               Back to all orders
             </Button>
 
             <div className="space-y-4 border-b border-stone-200 pb-6">
               <div className="text-center">
-                <h1 className="text-2xl font-extrabold tracking-tight text-stone-900">
+                <p className="text-[11px] font-bold tracking-[0.18em] text-orange-700 uppercase">
+                  {shopName}
+                </p>
+                <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-stone-900">
                   Receipt
                 </h1>
               </div>
 
               <div className="flex items-center justify-between text-sm">
                 <span className="font-semibold text-stone-600">Receipt ID</span>
-                <span className="font-bold text-stone-900">T-{selectedOrder.token_number}</span>
+                <span className="font-bold text-stone-900">
+                  {formatTokenNumber(tokenPrefix, selectedOrder.token_number)}
+                </span>
               </div>
 
               <div className="flex items-center justify-between text-sm">
@@ -160,12 +283,7 @@ export function OrdersClient({
 
               <div className="flex items-center justify-between text-sm">
                 <span className="font-semibold text-stone-600">Status</span>
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-bold tracking-[0.12em] uppercase ${config.bgColor} ${config.textColor}`}
-                >
-                  <StatusIcon className="size-3" aria-hidden="true" />
-                  {config.label}
-                </span>
+                <OrderStatusBadge status={selectedOrder.status} />
               </div>
             </div>
           </header>
@@ -184,12 +302,12 @@ export function OrdersClient({
                     {formatQuantity(item.quantity, item.price_type)}
                   </p>
                   <p className="mt-0.5 text-xs font-semibold text-stone-400">
-                    {formatMoney(item.unit_price)} each
+                    {formatMoney(item.unit_price, currencySymbol)} each
                   </p>
                 </div>
                 <div className="ml-3 text-right">
                   <p className="text-base font-bold text-stone-900">
-                    {formatMoney(item.line_total)}
+                    {formatMoney(item.line_total, currencySymbol)}
                   </p>
                 </div>
               </div>
@@ -200,14 +318,14 @@ export function OrdersClient({
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold text-stone-600">Subtotal</span>
               <span className="text-base font-bold text-stone-900">
-                {formatMoney(selectedOrder.total_amount)}
+                {formatMoney(selectedOrder.total_amount, currencySymbol)}
               </span>
             </div>
 
             <div className="mt-3 flex items-center justify-between rounded-xl bg-stone-50 px-4 py-3">
               <span className="text-sm font-bold text-stone-800">Total</span>
               <span className="text-xl font-extrabold text-stone-900">
-                {formatMoney(selectedOrder.total_amount)}
+                {formatMoney(selectedOrder.total_amount, currencySymbol)}
               </span>
             </div>
           </div>
@@ -216,14 +334,19 @@ export function OrdersClient({
             <p className="text-sm font-semibold text-stone-500">
               Thanks for visiting! See you again soon!
             </p>
+            <p className="mt-4 border-t border-dashed border-stone-200 pt-4 text-[10px] font-semibold tracking-wide text-stone-400">
+              Created by Hassam Sheikh - 03156763080
+            </p>
           </div>
         </div>
       </article>
     );
   }
 
+  const empty = emptyCopy[filter];
+
   return (
-    <article className="mx-auto w-full max-w-6xl">
+    <article className="mx-auto w-full max-w-7xl">
       <header className="mb-6">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-100 px-3 py-1 text-[11px] font-bold tracking-[0.12em] text-orange-700 uppercase">
           <span className="size-1.5 rounded-full bg-orange-500" />
@@ -238,45 +361,194 @@ export function OrdersClient({
         </p>
       </header>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {orders.map((order) => {
-          const status = order.status as OrderStatus;
-          const config = statusConfig[status];
-          const StatusIcon = config.icon;
-          const items = itemsByOrderId[order.id] ?? [];
-
-          return (
+      <div className="mt-4 flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-stone-400"
+            aria-hidden="true"
+          />
+          <Input
+            type="text"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search token or item"
+            aria-label="Search orders by token or product"
+            className="h-11 rounded-2xl border-stone-200 bg-white pr-10 pl-10 text-sm shadow-sm placeholder:text-stone-400 focus-visible:border-orange-400 focus-visible:ring-orange-500/20"
+          />
+          {query ? (
             <button
-              key={order.id}
               type="button"
-              onClick={() => setSelectedOrderId(order.id)}
-              className="w-full rounded-2xl border border-orange-100 bg-white p-4 text-left shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] transition-colors hover:border-orange-300 hover:bg-orange-50/60 focus-visible:ring-2 focus-visible:ring-orange-500/50 focus-visible:outline-none active:translate-y-px"
+              onClick={() => setQuery("")}
+              aria-label="Clear search"
+              className="absolute top-1/2 right-0.5 flex size-10 -translate-y-1/2 items-center justify-center rounded-xl text-stone-400 hover:bg-stone-100 hover:text-stone-700"
             >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <span className="text-2xl font-extrabold text-stone-900">
-                    T-{order.token_number}
-                  </span>
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold tracking-[0.12em] uppercase ${config.bgColor} ${config.textColor}`}
-                  >
-                    <StatusIcon className="size-3" aria-hidden="true" />
-                    {config.label}
-                  </span>
-                </div>
-                <span className="text-sm font-bold text-orange-700">
-                  {formatMoney(order.total_amount)}
-                </span>
-              </div>
-              <div className="mt-2 flex items-center gap-2 text-xs font-semibold text-stone-500">
-                <span>{formatOrderDateTime(order.created_at)}</span>
-                <span aria-hidden="true">•</span>
-                <span>{items.length} {items.length === 1 ? "item" : "items"}</span>
-              </div>
+              <X className="size-4" aria-hidden="true" />
             </button>
-          );
-        })}
+          ) : null}
+        </div>
+
+        <div
+          role="group"
+          aria-label="Filter orders"
+          className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] sm:flex-none [&::-webkit-scrollbar]:hidden"
+        >
+          {filters.map(({ id, label }) => {
+            const isActive = filter === id;
+
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => setFilter(id)}
+                className={`h-11 shrink-0 rounded-full border px-3.5 text-[13px] font-bold transition-colors ${
+                  isActive
+                    ? "border-orange-600 bg-orange-600 text-white shadow-lg shadow-orange-600/20"
+                    : "border-stone-200 bg-white text-stone-600 hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700"
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
       </div>
+
+      <p className="mt-4 text-sm font-semibold text-stone-600">
+        {visibleOrders.length} {visibleOrders.length === 1 ? "order" : "orders"}
+      </p>
+
+      <div className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {visibleOrders.map((order) => (
+          <OrderCard
+            key={order.id}
+            order={order}
+            items={itemsByOrderId[order.id] ?? []}
+            isUpdating={updatingId === order.id}
+            actionsDisabled={updatingId !== null || isCancelling}
+            onOpenReceipt={(selected) => setSelectedOrderId(selected.id)}
+            onMarkServed={handleMarkServed}
+            onCancel={(selected) => {
+              setCancelError(null);
+              setCancelTarget(selected);
+            }}
+          />
+        ))}
+
+        {visibleOrders.length === 0 ? (
+          <div className="rounded-2xl border-2 border-dashed border-stone-200 bg-white/70 px-6 py-12 text-center sm:col-span-2 xl:col-span-3">
+            <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-orange-50 text-orange-600">
+              <Search className="size-6" aria-hidden="true" />
+            </span>
+            <h2 className="mt-4 text-lg font-bold text-stone-900">
+              {query.trim() ? "No matching orders" : empty.title}
+            </h2>
+            <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-stone-500">
+              {query.trim()
+                ? "Try a different token number or product name."
+                : empty.hint}
+            </p>
+            {query.trim() ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setQuery("")}
+                className="mt-5 h-11 gap-2 rounded-xl border-orange-200 bg-white text-sm font-bold text-orange-700 hover:bg-orange-50"
+              >
+                <X className="size-4" aria-hidden="true" />
+                Clear search
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      <div className="pointer-events-none fixed inset-x-4 bottom-32 z-40 flex flex-col items-center gap-2 sm:inset-x-auto sm:right-6 sm:bottom-28 sm:items-end">
+        {successMessage ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex w-full max-w-md items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 font-semibold text-emerald-800 shadow-[0_18px_50px_-20px_rgba(6,78,59,0.45)]"
+          >
+            <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+            <span>{successMessage}</span>
+          </div>
+        ) : null}
+
+        {actionError ? (
+          <div
+            role="alert"
+            aria-live="polite"
+            className="flex w-full max-w-md items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800 shadow-[0_18px_50px_-20px_rgba(127,29,29,0.45)]"
+          >
+            <AlertCircle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+            <span>{actionError}</span>
+          </div>
+        ) : null}
+      </div>
+
+      <AlertDialog
+        open={cancelTarget !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen && !isCancelling) {
+            setCancelTarget(null);
+            setCancelError(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogMedia>
+              <Trash2 className="size-5" aria-hidden="true" />
+            </AlertDialogMedia>
+            <AlertDialogTitle>
+              Cancel token{" "}
+              {cancelTarget
+                ? formatTokenNumber(tokenPrefix, cancelTarget.token_number)
+                : ""}
+              ?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This marks the order as cancelled and it will not count as a sale.
+              This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          {cancelError ? (
+            <p
+              role="alert"
+              className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm leading-6 text-red-800"
+            >
+              {cancelError}
+            </p>
+          ) : null}
+
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              disabled={isCancelling}
+              className="h-11 w-full rounded-xl border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
+            >
+              Keep order
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={isCancelling}
+              onClick={(event) => {
+                event.preventDefault();
+                void handleConfirmCancel();
+              }}
+              className="h-11 w-full gap-2 rounded-xl text-sm font-bold sm:w-auto"
+            >
+              {isCancelling ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <X className="size-4" aria-hidden="true" />
+              )}
+              {isCancelling ? "Cancelling..." : "Cancel order"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </article>
   );
 }

@@ -84,7 +84,11 @@ export async function saveProduct(
     return { status: "error", message: "That price is too large." };
   }
 
-  const normalizedPrice = Math.round(price * 100) / 100;
+  const normalizedPrice = Math.round(price);
+
+  if (normalizedPrice < 1) {
+    return { status: "error", message: "Price must be 1 or more." };
+  }
   const rawPriceType = String(formData.get("price_type") ?? "");
 
   if (!isPriceType(rawPriceType)) {

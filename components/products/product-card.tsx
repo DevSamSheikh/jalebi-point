@@ -2,6 +2,7 @@
 
 import { Loader2, Pencil, Trash2 } from "lucide-react";
 
+import { useShopSettings } from "@/components/shop-settings-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatProductPrice } from "@/lib/products/format";
@@ -24,6 +25,7 @@ export function ProductCard({
   onDelete,
   onToggle,
 }: ProductCardProps) {
+  const { currencySymbol } = useShopSettings();
   const isActive = product.is_active;
 
   return (
@@ -45,7 +47,11 @@ export function ProductCard({
                 isActive ? "text-orange-700" : "text-stone-500"
               }`}
             >
-              {formatProductPrice(product.price, product.price_type)}
+              {formatProductPrice(
+                product.price,
+                product.price_type,
+                currencySymbol,
+              )}
             </p>
           </div>
 

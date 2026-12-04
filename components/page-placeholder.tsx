@@ -75,7 +75,7 @@ export function PagePlaceholder({
             </div>
           </div>
 
-          <div className="relative flex flex-col justify-between overflow-hidden bg-gradient-to-br from-orange-700 via-orange-700 to-orange-800 p-6 text-white sm:p-8">
+          <div className="relative flex flex-col justify-between overflow-hidden bg-linear-to-br from-orange-700 via-orange-700 to-orange-800 p-6 text-white sm:p-8">
             <div
               className="absolute -top-16 -right-12 size-44 rounded-full bg-orange-400/25 blur-2xl"
               aria-hidden="true"

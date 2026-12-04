@@ -1,23 +1,25 @@
 import type { Metadata } from "next";
-import { Settings } from "lucide-react";
 
-import { PagePlaceholder } from "@/components/page-placeholder";
+import { SettingsClient } from "@/app/(app)/settings/settings-client";
+import { defaultShopSettings } from "@/components/shop-settings-provider";
+import { getSettings } from "@/lib/settings/actions";
 
 export const metadata: Metadata = {
   title: "Settings",
 };
 
-export default function SettingsPage() {
+
+export default async function SettingsPage() {
+  const settings = await getSettings();
+
   return (
-    <PagePlaceholder
-      icon={Settings}
-      title="Settings"
-      description="Manage shop details, staff access, and app preferences in one place."
-      features={[
-        "Update the shop name and contact details.",
-        "Manage staff access when sign-in is added.",
-        "Keep the shop timezone set to Asia/Karachi.",
-      ]}
+    <SettingsClient
+      initialSettings={{
+        shopName: settings?.shop_name ?? defaultShopSettings.shopName,
+        currencySymbol:
+          settings?.currency_symbol ?? defaultShopSettings.currencySymbol,
+        tokenPrefix: settings?.token_prefix ?? defaultShopSettings.tokenPrefix,
+      }}
     />
   );
 }

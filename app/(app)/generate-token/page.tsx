@@ -8,8 +8,6 @@ export const metadata: Metadata = {
   title: "Generate Token",
 };
 
-export const instant = false;
-
 export default async function GenerateTokenPage() {
   const supabase = await createClient();
   const { data: products, error } = await supabase

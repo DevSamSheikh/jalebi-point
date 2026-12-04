@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { ProductCard } from "@/components/products/product-card";
+import { useShopSettings } from "@/components/shop-settings-provider";
 import { ProductFormDialog } from "@/components/products/product-form-dialog";
 import {
   AlertDialog,
@@ -36,6 +37,7 @@ type ProductsClientProps = {
 };
 
 export function ProductsClient({ products, loadError }: ProductsClientProps) {
+  const { currencySymbol } = useShopSettings();
   const router = useRouter();
   const [formOpen, setFormOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -140,7 +142,7 @@ export function ProductsClient({ products, loadError }: ProductsClientProps) {
   }
 
   return (
-    <article className="mx-auto w-full max-w-6xl">
+    <article className="mx-auto w-full max-w-7xl">
       <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-100 px-3 py-1 text-[11px] font-bold tracking-[0.12em] text-orange-700 uppercase">
@@ -151,8 +153,8 @@ export function ProductsClient({ products, loadError }: ProductsClientProps) {
             Products
           </h1>
           <p className="mt-2 max-w-2xl text-base leading-7 text-stone-600 sm:text-lg">
-            Manage the sweets, prices in Rs, and what is available at the
-            counter today.
+            Manage the sweets, prices in {currencySymbol}, and what is
+            available at the counter today.
           </p>
         </div>
 

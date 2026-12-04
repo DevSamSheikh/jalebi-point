@@ -1,0 +1,136 @@
+"use client";
+
+import { Check, ChevronRight, Clock, Loader2, X } from "lucide-react";
+
+import { OrderStatusBadge } from "@/components/orders/order-status-badge";
+import {
+  formatTokenNumber,
+  useShopSettings,
+} from "@/components/shop-settings-provider";
+import { Button } from "@/components/ui/button";
+import {
+  formatMoney,
+  formatOrderItemQuantity,
+  formatOrderTime,
+} from "@/lib/orders/format";
+import type { Order, OrderItem } from "@/lib/supabase/database.types";
+
+type OrderCardProps = {
+  order: Order;
+  items: OrderItem[];
+  isUpdating: boolean;
+  actionsDisabled: boolean;
+  onOpenReceipt: (order: Order) => void;
+  onMarkServed: (order: Order) => void;
+  onCancel: (order: Order) => void;
+};
+
+export function OrderCard({
+  order,
+  items,
+  isUpdating,
+  actionsDisabled,
+  onOpenReceipt,
+  onMarkServed,
+  onCancel,
+}: OrderCardProps) {
+  const { currencySymbol, tokenPrefix } = useShopSettings();
+  const isPending = order.status === "pending";
+  const hasMoreItems = items.length > 5;
+  const visibleItems = hasMoreItems ? items.slice(0, 4) : items;
+  const hiddenItemCount = items.length - visibleItems.length;
+
+  return (
+    <article className="flex h-full flex-col rounded-3xl border border-stone-200 bg-white p-5 shadow-[0_20px_50px_-36px_rgba(124,45,18,0.4)]">
+      <button
+        type="button"
+        onClick={() => onOpenReceipt(order)}
+        aria-label={`View receipt for token ${formatTokenNumber(tokenPrefix, order.token_number)}`}
+        className="group/order -m-2 flex flex-1 flex-col rounded-2xl p-2 text-left transition-colors hover:bg-orange-50/40 focus-visible:ring-2 focus-visible:ring-orange-500/40 focus-visible:outline-none"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-bold tracking-[0.18em] text-stone-500 uppercase">
+              Token
+            </p>
+            <p className="mt-1 font-serif text-[2.5rem] leading-none font-bold tracking-tight text-stone-900">
+              {formatTokenNumber(tokenPrefix, order.token_number)}
+            </p>
+          </div>
+          <OrderStatusBadge status={order.status} />
+        </div>
+
+        <div className="my-4 border-t border-dashed border-stone-200" />
+
+        <ul className="space-y-2.5">
+          {visibleItems.map((item) => (
+            <li
+              key={item.id}
+              className="flex items-baseline justify-between gap-3"
+            >
+              <span className="min-w-0 truncate text-base">
+                <span className="mr-1.5 font-bold text-orange-600">
+                  {formatOrderItemQuantity(item.quantity, item.price_type)}
+                </span>
+                <span className="font-semibold text-stone-800">
+                  {item.product_name}
+                </span>
+              </span>
+              <span className="shrink-0 text-base font-medium text-stone-500 tabular-nums">
+                {formatMoney(item.line_total, currencySymbol)}
+              </span>
+            </li>
+          ))}
+
+          {hasMoreItems ? (
+            <li className="flex items-center justify-between gap-3 border-t border-dashed border-stone-200 pt-2.5 text-sm font-bold text-orange-700">
+              <span>+{hiddenItemCount} more {hiddenItemCount === 1 ? "item" : "items"}</span>
+              <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-stone-500">
+                View all
+                <ChevronRight className="size-3.5" aria-hidden="true" />
+              </span>
+            </li>
+          ) : null}
+        </ul>
+
+        <div className="mt-auto flex items-end justify-between gap-3 pt-5">
+          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-stone-500">
+            <Clock className="size-4" aria-hidden="true" />
+            {formatOrderTime(order.created_at)}
+          </span>
+          <span className="text-2xl font-extrabold tracking-tight text-stone-900 tabular-nums">
+            {formatMoney(order.total_amount, currencySymbol)}
+          </span>
+        </div>
+      </button>
+
+      {isPending ? (
+        <div className="mt-4 grid grid-cols-[1.6fr_1fr] gap-2.5">
+          <Button
+            type="button"
+            onClick={() => onMarkServed(order)}
+            disabled={actionsDisabled}
+            className="h-12 gap-2 rounded-xl bg-orange-600 px-4 text-sm font-bold text-white shadow-lg shadow-orange-600/20 hover:bg-orange-700"
+          >
+            {isUpdating ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Check className="size-4" aria-hidden="true" />
+            )}
+            Mark as Served
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onCancel(order)}
+            disabled={actionsDisabled}
+            className="h-12 gap-1.5 rounded-xl border-stone-200 bg-white px-3 text-sm font-bold text-red-600 hover:bg-red-50 hover:text-red-700"
+          >
+            <X className="size-4" aria-hidden="true" />
+            Cancel
+          </Button>
+        </div>
+      ) : null}
+    </article>
+  );
+}

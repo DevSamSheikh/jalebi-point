@@ -2,8 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 
-import { round2, round3 } from "@/lib/orders/format";
-import type { CreateOrderResult } from "@/lib/orders/types";
+import { round3, roundMoney } from "@/lib/orders/format";
+import type {
+  CreateOrderResult,
+  OrderActionResult,
+} from "@/lib/orders/types";
 import type {
   CreateOrderItem,
   PriceType,
@@ -106,7 +109,7 @@ export async function createOrder(
     normalized.push({
       product_name: name,
       price_type: item.price_type,
-      unit_price: round2(unitPrice),
+      unit_price: roundMoney(unitPrice),
       quantity: item.price_type === "plate" ? quantity : round3(quantity),
     });
   }
@@ -145,5 +148,60 @@ export async function createOrder(
     ok: true,
     order,
     items: itemsError ? [] : (orderItems ?? []),
+  };
+}
+
+/** Move a pending order to served or cancelled. Handled orders are never changed again. */
+export async function setOrderStatus(
+  id: number,
+  status: "served" | "cancelled",
+): Promise<OrderActionResult> {
+  if (!Number.isInteger(id) || id <= 0) {
+    return { ok: false, message: "That order is not valid." };
+  }
+
+  if (status !== "served" && status !== "cancelled") {
+    return { ok: false, message: "That order status is not valid." };
+  }
+
+  const supabase = await createClient();
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+
+  if (userError || !userData.user) {
+    return {
+      ok: false,
+      message: "You need to sign in again before updating orders.",
+    };
+  }
+
+  const { data, error } = await supabase
+    .from("orders")
+    .update({
+      status,
+      served_at: status === "served" ? new Date().toISOString() : null,
+    })
+    .eq("id", id)
+    .eq("status", "pending")
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    return { ok: false, message: describeOrderError(error.code, error.message) };
+  }
+
+  if (!data) {
+    return {
+      ok: false,
+      message: "This order was already handled. Check the latest status.",
+    };
+  }
+
+  revalidatePath("/orders");
+  revalidatePath("/revenue");
+
+  return {
+    ok: true,
+    message:
+      status === "served" ? "Order marked as served." : "Order cancelled.",
   };
 }

@@ -7,7 +7,6 @@ export const metadata: Metadata = {
   title: "Revenue",
 };
 
-export const instant = false;
 
 export default async function RevenuePage() {
   const initialData = await getRevenueData("today");

@@ -10,6 +10,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 
+import { useShopSettings } from "@/components/shop-settings-provider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -44,6 +45,7 @@ export function ProductFormDialog({
     saveProduct,
     initialState,
   );
+  const { currencySymbol } = useShopSettings();
   const isEditing = Boolean(product);
 
   useEffect(() => {
@@ -112,15 +114,15 @@ export function ProductFormDialog({
             </label>
             <div className="relative">
               <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm font-extrabold text-stone-500">
-                Rs
+                {currencySymbol}
               </span>
               <Input
                 id="product-price"
                 name="price"
                 type="number"
-                inputMode="decimal"
-                min="0.01"
-                step="0.01"
+                inputMode="numeric"
+                min="1"
+                step="1"
                 defaultValue={product ? String(product.price) : ""}
                 placeholder="1200"
                 required

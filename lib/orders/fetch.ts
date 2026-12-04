@@ -3,10 +3,13 @@
 import { createClient } from "@/lib/supabase/server";
 import type { Order, OrderItem } from "@/lib/supabase/database.types";
 
-export async function getOrdersWithItems(): Promise<{
+export type OrdersWithItems = {
   orders: Order[];
   itemsByOrderId: Record<number, OrderItem[]>;
-}> {
+  loadError: string | null;
+};
+
+export async function getOrdersWithItems(): Promise<OrdersWithItems> {
   const supabase = await createClient();
 
   const { data: orders, error: ordersError } = await supabase
@@ -16,7 +19,14 @@ export async function getOrdersWithItems(): Promise<{
     .limit(50);
 
   if (ordersError || !orders) {
-    return { orders: [], itemsByOrderId: {} };
+    return {
+      orders: [],
+      itemsByOrderId: {},
+      loadError:
+        ordersError?.code === "42P01" || ordersError?.code === "PGRST205"
+          ? "The orders table is not set up yet. Run the Supabase migration, then refresh this page."
+          : "Could not load orders from Supabase. Check your connection and try again.",
+    };
   }
 
   const orderIds = orders.map((order) => order.id);
@@ -38,5 +48,5 @@ export async function getOrdersWithItems(): Promise<{
     }
   }
 
-  return { orders, itemsByOrderId };
+  return { orders, itemsByOrderId, loadError: null };
 }

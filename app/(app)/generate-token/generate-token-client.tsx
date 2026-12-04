@@ -1,26 +1,41 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
-  CheckCircle2,
-  Loader2,
+  ChevronUp,
   PackageOpen,
-  Pencil,
   Plus,
   Printer,
   Receipt,
   RefreshCw,
-  Trash2,
-  X,
+  Ticket,
 } from "lucide-react";
 
-import { ProductPickerCard } from "@/components/token/product-picker-card";
-import { QuantityDialog } from "@/components/token/quantity-dialog";
+import { useOnlineStatus } from "@/components/offline-banner";
+import { useShopSettings } from "@/components/shop-settings-provider";
+import { OrderPanel } from "@/components/token/order-panel";
+import { QuantityPicker } from "@/components/token/quantity-picker";
+import { Sheet } from "@/components/token/sheet";
+import {
+  STEP,
+  UNIT_TAG,
+  formatMoney,
+  lineTotal,
+  round3,
+  totalItemCount,
+  type OrderMode,
+  type TokenLine,
+} from "@/components/token/cart-utils";
 import { Button } from "@/components/ui/button";
 import { createOrder } from "@/lib/orders/actions";
-import { formatMoney, formatOrderDateTime, formatQuantity } from "@/lib/orders/format";
-import type { CartLine, CompletedOrder } from "@/lib/orders/types";
+import {
+  formatOrderDateTime,
+  formatReceiptQuantity,
+  roundMoney,
+} from "@/lib/orders/format";
+import type { CompletedOrder } from "@/lib/orders/types";
+import { playTokenChime, primeTokenSound } from "@/lib/sound";
 import type { Product } from "@/lib/supabase/database.types";
 
 type GenerateTokenClientProps = {
@@ -32,134 +47,195 @@ type GenerateTokenClientProps = {
 
 type ViewState = "grid" | "success";
 
+function ProductCard({
+  product,
+  lineCount,
+  onOpen,
+}: {
+  product: Product;
+  lineCount: number;
+  onOpen: () => void;
+}) {
+  const { currencySymbol } = useShopSettings();
+  const active = lineCount > 0;
+  return (
+    <button
+      onClick={onOpen}
+      className={`relative flex min-h-36 flex-col justify-between rounded-3xl border p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 active:scale-[0.98] ${
+        active
+          ? "border-orange-500 bg-orange-50 ring-1 ring-orange-500"
+          : "border-orange-100 bg-white hover:border-orange-300"
+      }`}
+    >
+      <div className={active ? "pr-16" : ""}>
+        <p className="text-lg font-semibold leading-snug">{product.name}</p>
+        <p className="mt-0.5 text-sm text-stone-500">
+          {UNIT_TAG[product.price_type]}
+        </p>
+      </div>
+      <p className="mt-4 text-2xl font-bold tracking-tight text-stone-900">
+        {formatMoney(product.price, currencySymbol)}
+      </p>
+      {active && (
+        <span className="absolute right-3 top-3 rounded-full bg-orange-600 px-2.5 py-1 text-xs font-bold text-white">
+          {lineCount}
+        </span>
+      )}
+    </button>
+  );
+}
+
 export function GenerateTokenClient({
   products,
   tokenPrefix,
   shopName,
   loadError,
 }: GenerateTokenClientProps) {
+  const { currencySymbol } = useShopSettings();
+  const isOnline = useOnlineStatus();
   const [view, setView] = useState<ViewState>("grid");
-  const [cart, setCart] = useState<CartLine[]>([]);
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [editingLineId, setEditingLineId] = useState<string | null>(null);
+  const [lines, setLines] = useState<TokenLine[]>([]);
+  const [pickerId, setPickerId] = useState<{ product: Product; lineId: string | null } | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [completedOrder, setCompletedOrder] = useState<CompletedOrder | null>(null);
   const printRef = useRef<HTMLDivElement>(null);
 
-  const activeProducts = products.filter((product) => product.is_active);
-  const totalAmount = cart.reduce(
-    (sum, line) => sum + line.product.price * line.quantity,
+  const activeProducts = useMemo(
+    () => products.filter((product) => product.is_active),
+    [products],
+  );
+
+  const totalAmount = lines.reduce(
+    (sum, line) => sum + lineTotal(line),
     0,
   );
 
-  function handleSelectProduct(product: Product) {
-    setSelectedProduct(product);
-    setEditingLineId(null);
-    setSaveError(null);
-  }
+  const qtyOf = (lineId: string) => {
+    const line = lines.find((l) => l.id === lineId);
+    return line ? line.quantity : 0;
+  };
 
-  function handleEditLine(lineId: string) {
-    const line = cart.find((l) => l.id === lineId);
-    if (line) {
-      setSelectedProduct(line.product);
-      setEditingLineId(lineId);
-      setSaveError(null);
-    }
-  }
+  const lineCountOf = (productId: Product["id"]) =>
+    lines.filter((l) => l.product.id === productId).length;
 
-  function handleRemoveLine(lineId: string) {
-    setCart((prev) => prev.filter((line) => line.id !== lineId));
-  }
-
-  function handleCloseDialog() {
-    setSelectedProduct(null);
-    setEditingLineId(null);
-  }
-
-  function handleConfirmQuantity(quantity: number) {
-    if (!selectedProduct) {
-      return;
-    }
-
-    if (editingLineId !== null) {
-      // Update existing line
-      setCart((prev) =>
-        prev.map((line) =>
-          line.id === editingLineId
-            ? { ...line, quantity }
-            : line,
-        ),
-      );
+  const setQty = (
+    product: Product,
+    weightGrams: number,
+    amount: number,
+    mode: OrderMode,
+    plateQty = 1,
+  ) => {
+    // Generate unique ID for weight/amount modes to avoid merging
+    let uniqueId: string;
+    if (mode === "weight") {
+      uniqueId = `${product.id}-weight-${round3(weightGrams)}`;
+    } else if (mode === "amount") {
+      uniqueId = `${product.id}-amount-${round3(amount)}`;
     } else {
-      // Add new line or update existing product
-      setCart((prev) => {
-        const existingIndex = prev.findIndex(
-          (line) => line.product.id === selectedProduct.id,
-        );
+      uniqueId = `${product.id}-plate`;
+    }
 
-        if (existingIndex >= 0) {
-          // Update existing
-          const updated = [...prev];
-          updated[existingIndex] = {
-            ...updated[existingIndex],
-            quantity: updated[existingIndex].quantity + quantity,
-          };
-          return updated;
-        }
+    const quantity = mode === "plate" ? plateQty : 1;
 
-        // Add new
+    // close the drawer when the last item is removed
+    if (weightGrams <= 0 && mode !== "plate" && lines.length === 1 && lines[0].id === uniqueId) {
+      setCartOpen(false);
+    }
+    setLines((prev) => {
+      const existing = prev.find((l) => l.id === uniqueId);
+      if (!existing) {
         return [
           ...prev,
-          {
-            id: `${selectedProduct.id}-${Date.now()}`,
-            product: selectedProduct,
-            quantity,
-          },
+          { id: uniqueId, product, mode, weightGrams: round3(weightGrams), amount, quantity },
         ];
-      });
-    }
+      }
+      if (mode === "plate") {
+        // plate selections merge: add the new count to the existing line
+        return prev.map((l) =>
+          l.id === uniqueId ? { ...l, quantity: l.quantity + plateQty } : l,
+        );
+      }
+      // identical weight/amount selection added again: one more pack
+      return prev.map((l) =>
+        l.id === uniqueId ? { ...l, quantity: l.quantity + 1 } : l,
+      );
+    });
+  };
 
-    handleCloseDialog();
-  }
+  const step = (lineId: string, dir: 1 | -1) => {
+    const line = lines.find((l) => l.id === lineId);
+    if (!line) return;
+    const stepSize = line.mode === "plate" ? STEP[line.product.price_type] : 1;
+    const newQty = line.quantity + dir * stepSize;
+    if (newQty <= 0) {
+      setLines((prev) => prev.filter((l) => l.id !== lineId));
+      return;
+    }
+    setLines((prev) =>
+      prev.map((l) => (l.id === lineId ? { ...l, quantity: newQty } : l)),
+    );
+  };
+
+  const closePicker = useCallback(() => setPickerId(null), []);
+  const closeCart = useCallback(() => setCartOpen(false), []);
+  const picked = pickerId;
 
   async function handleGenerateToken() {
-    if (cart.length === 0 || isSaving) {
+    if (lines.length === 0 || isSaving) {
       return;
     }
 
+    primeTokenSound();
     setIsSaving(true);
     setSaveError(null);
 
-    const items = cart.map((line) => ({
-      product_name: line.product.name,
-      price_type: line.product.price_type,
-      unit_price: line.product.price,
-      quantity: line.quantity,
-    }));
+    const items = lines.map((line) => {
+      // Convert to order format: quantity is always 1 for weight/amount modes
+      const quantity = line.mode === "plate" ? line.quantity : 1;
+      // For kg products, quantity should be the weight in kg
+      const finalQuantity = line.product.price_type === "kg"
+        ? (line.mode === "weight"
+            ? (line.weightGrams / 1000) * line.quantity
+            : line.amount > 0
+              ? (line.amount * line.quantity) / line.product.price
+              : 0)
+        : quantity;
+
+      return {
+        product_name: line.product.name,
+        price_type: line.product.price_type,
+        unit_price: roundMoney(line.product.price),
+        quantity: round3(finalQuantity),
+      };
+    });
 
     const result = await createOrder(items);
 
     setIsSaving(false);
 
     if (result.ok) {
-      const lines = cart.map((line) => ({
-        name: line.product.name,
-        priceType: line.product.price_type,
-        unitPrice: line.product.price,
-        quantity: line.quantity,
-        lineTotal: line.product.price * line.quantity,
-      }));
-
       setCompletedOrder({
         tokenNumber: result.order.token_number,
         createdAt: result.order.created_at,
         totalAmount: result.order.total_amount,
-        lines,
+        lines: lines.map((line) => ({
+          name: line.product.name,
+          priceType: line.product.price_type,
+          mode: line.mode,
+          unitPrice: line.product.price,
+          quantity: line.quantity,
+          weightGrams: line.weightGrams,
+          amount: line.amount,
+          lineTotal: lineTotal(line),
+        })),
       });
 
+      playTokenChime();
       setView("success");
-      setCart([]);
+      setLines([]);
+      setCartOpen(false);
     } else {
       setSaveError(result.message);
     }
@@ -168,7 +244,7 @@ export function GenerateTokenClient({
   function handleNewOrder() {
     setView("grid");
     setCompletedOrder(null);
-    setCart([]);
+    setLines([]);
     setSaveError(null);
   }
 
@@ -188,7 +264,7 @@ export function GenerateTokenClient({
 
   if (loadError) {
     return (
-      <article className="mx-auto w-full max-w-4xl">
+      <article className="mx-auto w-full max-w-7xl">
         <div className="rounded-2xl border border-red-200 bg-red-50 px-5 py-8 text-center sm:px-8">
           <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-red-100 text-red-700">
             <AlertCircle className="size-6" aria-hidden="true" />
@@ -223,7 +299,8 @@ export function GenerateTokenClient({
                 <Receipt className="size-8" aria-hidden="true" />
               </span>
               <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-stone-900">
-                {tokenPrefix}{completedOrder.tokenNumber}
+                {tokenPrefix}
+                {completedOrder.tokenNumber}
               </h1>
               <p className="mt-2 text-sm font-semibold text-stone-500">
                 {formatOrderDateTime(completedOrder.createdAt)}
@@ -241,11 +318,11 @@ export function GenerateTokenClient({
                       {line.name}
                     </p>
                     <p className="text-sm font-semibold text-stone-500">
-                      {formatQuantity(line.quantity, line.priceType)}
+                      {formatReceiptQuantity(line.quantity, line.priceType, line.mode, line.weightGrams, line.amount, currencySymbol)}
                     </p>
                   </div>
                   <p className="text-base font-bold text-orange-700">
-                    {formatMoney(line.lineTotal)}
+                    {formatMoney(line.lineTotal, currencySymbol)}
                   </p>
                 </div>
               ))}
@@ -254,11 +331,15 @@ export function GenerateTokenClient({
             <div className="mt-6 flex items-center justify-between rounded-xl bg-orange-50 px-4 py-3">
               <span className="text-sm font-bold text-stone-800">Total</span>
               <span className="text-lg font-extrabold text-orange-700">
-                {formatMoney(completedOrder.totalAmount)}
+                {formatMoney(completedOrder.totalAmount, currencySymbol)}
               </span>
             </div>
 
-            <div className="mt-6 flex gap-3">
+            <p className="mt-4 text-center text-xs font-semibold text-stone-500">
+              Thank you for your visit!
+            </p>
+
+            <div className="mt-5 flex gap-3">
               <Button
                 type="button"
                 onClick={handlePrint}
@@ -276,6 +357,10 @@ export function GenerateTokenClient({
                 New Order
               </Button>
             </div>
+
+            <p className="mt-5 border-t border-dashed border-stone-200 pt-4 text-center text-[10px] font-semibold tracking-wide text-stone-400">
+              Created by Hassam Sheikh - 03156763080
+            </p>
           </div>
         </article>
 
@@ -283,264 +368,299 @@ export function GenerateTokenClient({
         <div ref={printRef} className="thermal-receipt">
           {/* Customer Copy */}
           <div className="receipt-page">
-            <div className="text-center">
-              <h2 className="text-lg font-bold">{shopName}</h2>
-              <div className="my-2 text-4xl font-bold">
-                {tokenPrefix}{completedOrder.tokenNumber}
-              </div>
-              <div className="text-xs">
+            <header className="text-center">
+              <h2 className="text-base font-bold tracking-[0.12em] uppercase">
+                {shopName}
+              </h2>
+              <p className="mt-0.5 text-[10px] font-bold tracking-[0.2em] uppercase">
+                Customer Copy
+              </p>
+            </header>
+
+            <div className="mt-3 border-y border-dashed border-black py-2 text-center">
+              <p className="text-[10px] font-bold tracking-[0.2em] uppercase">
+                Token
+              </p>
+              <p className="text-4xl leading-tight font-bold">
+                {tokenPrefix}
+                {completedOrder.tokenNumber}
+              </p>
+              <p className="mt-1 text-[10px]">
                 {formatOrderDateTime(completedOrder.createdAt)}
-              </div>
+              </p>
+              <p className="text-[10px] uppercase">
+                {completedOrder.lines.length}{" "}
+                {completedOrder.lines.length === 1 ? "item" : "items"}
+              </p>
             </div>
 
-            <div className="my-3 border-b border-dashed border-black"></div>
-
-            <div className="space-y-1 text-xs">
+            <div className="mt-1 divide-y divide-dashed">
               {completedOrder.lines.map((line, index) => (
-                <div key={index} className="flex justify-between">
-                  <div className="flex-1">
-                    <div>{line.name}</div>
-                    <div className="text-[10px]">
-                      {formatQuantity(line.quantity, line.priceType)}
-                    </div>
+                <div key={index} className="py-1.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 flex-1 text-[11px] font-bold">
+                      {line.name}
+                    </span>
+                    <span className="shrink-0 text-[11px] font-bold tabular-nums">
+                      {formatMoney(line.lineTotal, currencySymbol)}
+                    </span>
                   </div>
-                  <div className="font-bold">
-                    {formatMoney(line.lineTotal)}
-                  </div>
+                  <p className="text-[10px] leading-4">
+                    {formatReceiptQuantity(line.quantity, line.priceType, line.mode, line.weightGrams, line.amount, currencySymbol)}
+                  </p>
                 </div>
               ))}
             </div>
 
-            <div className="my-3 border-b border-dashed border-black"></div>
-
-            <div className="flex justify-between text-sm font-bold">
-              <span>TOTAL</span>
-              <span>{formatMoney(completedOrder.totalAmount)}</span>
+            <div className="mt-1 border-t border-dashed border-black pt-2">
+              <div className="flex items-baseline justify-between text-sm font-bold">
+                <span className="tracking-[0.1em] uppercase">Total</span>
+                <span className="tabular-nums">
+                  {formatMoney(completedOrder.totalAmount, currencySymbol)}
+                </span>
+              </div>
             </div>
 
-            <div className="my-3 border-b border-dashed border-black"></div>
-
-            <div className="my-2 text-center text-xl font-bold">
+            <p className="mt-2 text-center text-sm font-bold tracking-[0.18em]">
               *** PAID ***
-            </div>
-
-            <div className="my-3 border-b border-dashed border-black"></div>
-
-            <div className="text-center text-xs">
+            </p>
+            <p className="mt-1 text-center text-[10px]">
               Thank you for your visit!
-            </div>
+            </p>
 
-            <div className="mt-4 text-center text-[10px]">
-              Customer Copy
-            </div>
+            <footer className="mt-3 border-t border-dashed border-black pt-2 text-center">
+              <p className="text-[10px] font-bold tracking-[0.15em] uppercase">
+                Customer Copy
+              </p>
+              <p className="mt-1 text-[10px] leading-4">
+                Created by Hassam Sheikh - 03156763080
+              </p>
+            </footer>
           </div>
-
-          {/* Page Break */}
-          <div className="page-break"></div>
 
           {/* Packing Copy */}
           <div className="receipt-page">
-            <div className="text-center">
-              <h2 className="text-sm font-bold">PACKING COPY</h2>
-              <div className="my-2 text-5xl font-bold">
-                {tokenPrefix}{completedOrder.tokenNumber}
-              </div>
-              <div className="text-xs">
+            <header className="text-center">
+              <h2 className="text-base font-bold tracking-[0.12em] uppercase">
+                {shopName}
+              </h2>
+              <p className="mt-0.5 text-[10px] font-bold tracking-[0.2em] uppercase">
+                Packing Copy
+              </p>
+            </header>
+
+            <div className="mt-3 border-y border-dashed border-black py-2 text-center">
+              <p className="text-[10px] font-bold tracking-[0.2em] uppercase">
+                Token
+              </p>
+              <p className="text-5xl leading-tight font-bold">
+                {tokenPrefix}
+                {completedOrder.tokenNumber}
+              </p>
+              <p className="mt-1 text-[10px]">
                 {formatOrderDateTime(completedOrder.createdAt)}
-              </div>
+              </p>
+              <p className="text-[10px] uppercase">
+                {completedOrder.lines.length}{" "}
+                {completedOrder.lines.length === 1 ? "item" : "items"}
+              </p>
             </div>
 
-            <div className="my-3 border-b border-dashed border-black"></div>
-
-            <div className="space-y-1 text-xs">
+            <div className="mt-1 divide-y divide-dashed">
               {completedOrder.lines.map((line, index) => (
-                <div key={index} className="flex justify-between">
-                  <div className="flex-1">
-                    <div>{line.name}</div>
-                    <div className="text-[10px]">
-                      {formatQuantity(line.quantity, line.priceType)}
-                    </div>
-                  </div>
+                <div key={index} className="py-1.5">
+                  <p className="text-[12px] font-bold">{line.name}</p>
+                  <p className="text-[10px] leading-4">
+                    {formatReceiptQuantity(
+                      line.quantity,
+                      line.priceType,
+                      line.mode,
+                      line.weightGrams,
+                      line.amount,
+                      currencySymbol,
+                    )}
+                  </p>
                 </div>
               ))}
             </div>
 
-            <div className="my-3 border-b border-dashed border-black"></div>
+            <p className="mt-3 border-t border-dashed border-black pt-2 text-center text-[10px] font-bold tracking-[0.12em] uppercase">
+              Check items before packing
+            </p>
 
-            <div className="my-3 border-b border-dashed border-black"></div>
-
-            <div className="mt-4 text-center text-[10px]">
-              Packing Copy
-            </div>
+            <footer className="mt-3 border-t border-dashed border-black pt-2 text-center">
+              <p className="text-[10px] font-bold tracking-[0.15em] uppercase">
+                Packing Copy
+              </p>
+              <p className="mt-1 text-[10px] leading-4">
+                Created by Hassam Sheikh - 03156763080
+              </p>
+            </footer>
           </div>
         </div>
       </>
     );
   }
 
+  const panel = (inSheet: boolean) => (
+    <OrderPanel
+      items={lines}
+      total={totalAmount}
+      busy={isSaving}
+      error={saveError}
+      offline={!isOnline}
+      inSheet={inSheet}
+      onStep={step}
+      onEdit={(lineId) => {
+        const line = lines.find((l) => l.id === lineId);
+        if (line) {
+          setCartOpen(false);
+          setPickerId({ product: line.product, lineId });
+        }
+      }}
+      onClear={() => {
+        setLines([]);
+        setCartOpen(false);
+      }}
+      onGenerate={handleGenerateToken}
+    />
+  );
+
   return (
-    <article className="mx-auto w-full max-w-6xl pb-24 lg:pb-8">
-      <header className="mb-6">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-100 px-3 py-1 text-[11px] font-bold tracking-[0.12em] text-orange-700 uppercase">
-          <span className="size-1.5 rounded-full bg-orange-500" />
-          Counter
-        </span>
-        <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-stone-900 sm:text-4xl lg:text-[2.75rem]">
-          Generate Token
-        </h1>
-        <p className="mt-2 max-w-2xl text-base leading-7 text-stone-600 sm:text-lg">
-          Tap products to add them to the order, then generate a token when the
-          customer is ready.
-        </p>
-      </header>
+    <div className="flex min-h-0 flex-1 flex-col pb-16 lg:pb-0">
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-8 xl:grid-cols-[minmax(0,1fr)_26rem]">
+        <section>
+          <p className="text-sm font-semibold text-orange-600">Counter open</p>
+          <h1 className="mt-1 text-4xl font-bold tracking-tight text-stone-900">New token</h1>
+          <p className="mt-2 text-stone-500">Tap a sweet to choose how much.</p>
 
-      {activeProducts.length === 0 ? (
-        <div className="rounded-2xl border-2 border-dashed border-orange-200 bg-white/70 px-6 py-14 text-center">
-          <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-orange-100 text-orange-700 ring-1 ring-orange-200">
-            <PackageOpen className="size-7" aria-hidden="true" />
-          </span>
-          <h2 className="mt-5 text-xl font-extrabold tracking-tight text-stone-900">
-            No active products
-          </h2>
-          <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-stone-500">
-            Go to Products and activate at least one item to start generating
-            tokens.
-          </p>
-        </div>
-      ) : (
-        <div className="lg:grid lg:grid-cols-[1fr,400px] lg:gap-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {activeProducts.map((product) => (
-              <ProductPickerCard
-                key={product.id}
-                product={product}
-                onSelect={handleSelectProduct}
-              />
-            ))}
-          </div>
-
-          {cart.length > 0 && (
-            <div className="fixed inset-x-0 bottom-16 z-30 border-t border-orange-100 bg-white/95 backdrop-blur-sm lg:sticky lg:top-8 lg:bottom-auto lg:right-0 lg:left-auto lg:z-10 lg:rounded-2xl lg:border lg:shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:inset-x-auto sm:right-6 sm:left-auto sm:w-96 sm:rounded-t-2xl sm:border-l sm:border-r">
-              <div className="flex h-full max-h-[50vh] flex-col lg:max-h-[calc(100vh-8rem)]">
-                <div className="flex items-center justify-between border-b border-orange-100 px-4 py-3">
-                  <h2 className="text-sm font-bold text-stone-900">
-                    Order ({cart.length})
-                  </h2>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setCart([])}
-                    className="h-8 gap-1 text-xs font-bold text-stone-500 hover:text-stone-900"
-                  >
-                    <X className="size-3.5" aria-hidden="true" />
-                    Clear
-                  </Button>
-                </div>
-
-                <div className="flex-1 overflow-y-auto px-4 py-2">
-                  <div className="space-y-2">
-                    {cart.map((line) => (
-                      <div
-                        key={line.id}
-                        className="flex items-center justify-between rounded-xl border border-orange-100 bg-orange-50/40 px-3 py-2.5"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-bold text-stone-900">
-                            {line.product.name}
-                          </p>
-                          <p className="text-xs font-semibold text-stone-500">
-                            {formatQuantity(line.quantity, line.product.price_type)} ·{" "}
-                            {formatMoney(line.product.price * line.quantity)}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleEditLine(line.id)}
-                            className="h-8 w-8 gap-0 p-0 text-stone-500 hover:bg-orange-100 hover:text-orange-700"
-                          >
-                            <Pencil className="size-3.5" aria-hidden="true" />
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleRemoveLine(line.id)}
-                            className="h-8 w-8 gap-0 p-0 text-stone-500 hover:bg-red-50 hover:text-red-700"
-                          >
-                            <Trash2 className="size-3.5" aria-hidden="true" />
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="border-t border-orange-100 px-4 py-3">
-                  <div className="mb-3 flex items-center justify-between">
-                    <span className="text-sm font-bold text-stone-800">Total</span>
-                    <span className="text-lg font-extrabold text-orange-700">
-                      {formatMoney(totalAmount)}
-                    </span>
-                  </div>
-
-                  {saveError && (
-                    <div
-                      role="alert"
-                      aria-live="polite"
-                      className="mb-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm leading-6 text-red-800"
-                    >
-                      <AlertCircle
-                        className="mt-0.5 size-4 shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span>{saveError}</span>
-                    </div>
-                  )}
-
-                  <Button
-                    type="button"
-                    onClick={handleGenerateToken}
-                    disabled={isSaving}
-                    className="h-12 w-full gap-2 rounded-xl bg-orange-700 px-5 text-base font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {isSaving ? (
-                      <>
-                        <Loader2
-                          className="size-5 animate-spin"
-                          aria-hidden="true"
-                        />
-                        Saving...
-                      </>
-                    ) : (
-                      <>
-                        <CheckCircle2 className="size-5" aria-hidden="true" />
-                        Payment Received & Generate Token
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </div>
+          {activeProducts.length === 0 ? (
+            <div className="mt-6 rounded-2xl border-2 border-dashed border-orange-200 bg-white/70 px-6 py-14 text-center">
+              <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-orange-100 text-orange-700 ring-1 ring-orange-200">
+                <PackageOpen className="size-7" aria-hidden="true" />
+              </span>
+              <h2 className="mt-5 text-xl font-extrabold tracking-tight text-stone-900">
+                No active products
+              </h2>
+              <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-stone-500">
+                Go to Products and activate at least one item to start generating
+                tokens.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-4">
+              {activeProducts.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  lineCount={lineCountOf(product.id)}
+                  onOpen={() => setPickerId({ product, lineId: null })}
+                />
+              ))}
             </div>
           )}
+        </section>
+
+        {/* desktop: order stays visible beside the products */}
+        <aside className="sticky top-24 mt-8 hidden max-h-[calc(100dvh-9rem)] flex-col overflow-hidden rounded-3xl border border-orange-100 bg-white shadow-sm lg:flex">
+          {panel(false)}
+        </aside>
+      </div>
+
+      {/* mobile/tablet: order summary drawer, opened from the generate button */}
+      <div className="lg:hidden">
+        <Sheet open={cartOpen} onClose={closeCart} label="Current order">
+          {panel(true)}
+        </Sheet>
+      </div>
+
+      {/* quantity picker: bottom sheet on mobile, dialog on desktop */}
+      <Sheet open={!!picked} onClose={closePicker} label="Choose quantity">
+        {picked && (
+          <QuantityPicker
+            key={picked.product.id}
+            product={picked.product}
+            initialQty={picked.lineId ? (lines.find((l) => l.id === picked.lineId)?.mode === "plate" ? qtyOf(picked.lineId) : null) : null}
+            initialMode={picked.lineId ? lines.find((l) => l.id === picked.lineId)?.mode : undefined}
+            initialWeightGrams={picked.lineId ? lines.find((l) => l.id === picked.lineId)?.weightGrams : undefined}
+            initialAmount={picked.lineId ? (lines.find((l) => l.id === picked.lineId)?.mode === "amount" ? lines.find((l) => l.id === picked.lineId)?.amount : undefined) : undefined}
+            onSubmit={(weightGrams, amount, mode, selectedQty) => {
+              if (picked.lineId) {
+                const oldLine = lines.find((l) => l.id === picked.lineId);
+                if (mode === "plate") {
+                  // editing an existing plate line: set the new count
+                  setLines((prev) =>
+                    prev.map((l) => (l.id === picked.lineId ? { ...l, quantity: selectedQty } : l)),
+                  );
+                } else {
+                  // editing a weight/amount line: keep the pack count,
+                  // rebuild the id in case the mode/weight/amount changed
+                  const packs = oldLine?.quantity ?? 1;
+                  const newId =
+                    mode === "weight"
+                      ? `${picked.product.id}-weight-${round3(weightGrams)}`
+                      : `${picked.product.id}-amount-${round3(amount)}`;
+                  setLines((prev) => {
+                    const next = prev.filter((l) => l.id !== picked.lineId);
+                    const clash = next.find((l) => l.id === newId);
+                    if (clash) {
+                      return next.map((l) =>
+                        l.id === newId ? { ...l, quantity: l.quantity + packs } : l,
+                      );
+                    }
+                    return [
+                      ...next,
+                      {
+                        id: newId,
+                        product: picked.product,
+                        mode,
+                        weightGrams: round3(weightGrams),
+                        amount,
+                        quantity: packs,
+                      },
+                    ];
+                  });
+                }
+              } else {
+                setQty(picked.product, weightGrams, amount, mode, selectedQty);
+              }
+              closePicker();
+            }}
+            onRemove={() => {
+              if (picked.lineId) {
+                setLines((prev) => prev.filter((l) => l.id !== picked.lineId));
+              }
+              closePicker();
+            }}
+            onClose={closePicker}
+          />
+        )}
+      </Sheet>
+
+      {/* generate bar sits above the bottom nav */}
+      {lines.length > 0 && (
+        <div className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 px-4 sm:bottom-28 lg:hidden">
+          <button
+            onClick={() => setCartOpen(true)}
+            className="flex h-14 w-full items-center justify-between rounded-2xl bg-orange-600 px-5 text-white shadow-lg shadow-orange-600/25 transition active:scale-[0.99]"
+          >
+            <span className="min-w-0 text-left leading-tight">
+              <span className="block text-[11px] text-orange-100">
+                {totalItemCount(lines)} item
+                {totalItemCount(lines) > 1 ? "s" : ""}
+              </span>
+              <span className="block text-lg font-bold tracking-tight tabular-nums sm:text-xl">
+                {formatMoney(totalAmount, currencySymbol)}
+              </span>
+            </span>
+            <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold whitespace-nowrap sm:gap-2 sm:text-base">
+              <Ticket className="size-5" />
+              {isOnline ? "Generate token" : "View order"}
+              <ChevronUp className="size-5" />
+            </span>
+          </button>
         </div>
       )}
-
-      {selectedProduct && (
-        <QuantityDialog
-          product={selectedProduct}
-          existingQuantity={
-            editingLineId !== null
-              ? cart.find((l) => l.id === editingLineId)?.quantity ?? null
-              : null
-          }
-          onClose={handleCloseDialog}
-          onConfirm={handleConfirmQuantity}
-        />
-      )}
-    </article>
+    </div>
   );
 }

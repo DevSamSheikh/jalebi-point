@@ -31,6 +31,7 @@ export default async function GenerateTokenPage() {
     <GenerateTokenClient
       products={products ?? []}
       tokenPrefix={tokenPrefix}
+      shopName={settings?.shop_name ?? "Jalebi Point"}
       loadError={loadError}
     />
   );

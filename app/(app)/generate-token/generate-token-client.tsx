@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -8,6 +8,7 @@ import {
   PackageOpen,
   Pencil,
   Plus,
+  Printer,
   Receipt,
   RefreshCw,
   Trash2,
@@ -25,6 +26,7 @@ import type { Product } from "@/lib/supabase/database.types";
 type GenerateTokenClientProps = {
   products: Product[];
   tokenPrefix: string;
+  shopName: string;
   loadError: string | null;
 };
 
@@ -33,6 +35,7 @@ type ViewState = "grid" | "success";
 export function GenerateTokenClient({
   products,
   tokenPrefix,
+  shopName,
   loadError,
 }: GenerateTokenClientProps) {
   const [view, setView] = useState<ViewState>("grid");
@@ -42,6 +45,7 @@ export function GenerateTokenClient({
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [completedOrder, setCompletedOrder] = useState<CompletedOrder | null>(null);
+  const printRef = useRef<HTMLDivElement>(null);
 
   const activeProducts = products.filter((product) => product.is_active);
   const totalAmount = cart.reduce(
@@ -168,6 +172,20 @@ export function GenerateTokenClient({
     setSaveError(null);
   }
 
+  function handlePrint() {
+    window.print();
+  }
+
+  useEffect(() => {
+    if (view === "success" && completedOrder) {
+      // Auto-print after a short delay to ensure the UI is rendered
+      const timer = setTimeout(() => {
+        window.print();
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [view, completedOrder]);
+
   if (loadError) {
     return (
       <article className="mx-auto w-full max-w-4xl">
@@ -197,58 +215,217 @@ export function GenerateTokenClient({
 
   if (view === "success" && completedOrder) {
     return (
-      <article className="mx-auto w-full max-w-md">
-        <div className="rounded-3xl border-2 border-orange-200 bg-white p-6 shadow-[0_24px_60px_-34px_rgba(124,45,18,0.38)] sm:p-8">
-          <header className="text-center">
-            <span className="inline-flex size-16 items-center justify-center rounded-2xl bg-orange-100 text-orange-700 ring-1 ring-orange-200">
-              <Receipt className="size-8" aria-hidden="true" />
-            </span>
-            <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-stone-900">
-              {tokenPrefix}{completedOrder.tokenNumber}
-            </h1>
-            <p className="mt-2 text-sm font-semibold text-stone-500">
-              {formatOrderDateTime(completedOrder.createdAt)}
-            </p>
-          </header>
+      <>
+        <article className="mx-auto w-full max-w-md">
+          <div className="rounded-3xl border-2 border-orange-200 bg-white p-6 shadow-[0_24px_60px_-34px_rgba(124,45,18,0.38)] sm:p-8">
+            <header className="text-center">
+              <span className="inline-flex size-16 items-center justify-center rounded-2xl bg-orange-100 text-orange-700 ring-1 ring-orange-200">
+                <Receipt className="size-8" aria-hidden="true" />
+              </span>
+              <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-stone-900">
+                {tokenPrefix}{completedOrder.tokenNumber}
+              </h1>
+              <p className="mt-2 text-sm font-semibold text-stone-500">
+                {formatOrderDateTime(completedOrder.createdAt)}
+              </p>
+            </header>
 
-          <div className="mt-6 space-y-3">
-            {completedOrder.lines.map((line, index) => (
-              <div
-                key={index}
-                className="flex items-center justify-between border-b border-orange-100 pb-3 last:border-0"
-              >
-                <div className="min-w-0">
-                  <p className="text-base font-bold text-stone-900">
-                    {line.name}
-                  </p>
-                  <p className="text-sm font-semibold text-stone-500">
-                    {formatQuantity(line.quantity, line.priceType)}
+            <div className="mt-6 space-y-3">
+              {completedOrder.lines.map((line, index) => (
+                <div
+                  key={index}
+                  className="flex items-center justify-between border-b border-orange-100 pb-3 last:border-0"
+                >
+                  <div className="min-w-0">
+                    <p className="text-base font-bold text-stone-900">
+                      {line.name}
+                    </p>
+                    <p className="text-sm font-semibold text-stone-500">
+                      {formatQuantity(line.quantity, line.priceType)}
+                    </p>
+                  </div>
+                  <p className="text-base font-bold text-orange-700">
+                    {formatMoney(line.lineTotal)}
                   </p>
                 </div>
-                <p className="text-base font-bold text-orange-700">
-                  {formatMoney(line.lineTotal)}
-                </p>
+              ))}
+            </div>
+
+            <div className="mt-6 flex items-center justify-between rounded-xl bg-orange-50 px-4 py-3">
+              <span className="text-sm font-bold text-stone-800">Total</span>
+              <span className="text-lg font-extrabold text-orange-700">
+                {formatMoney(completedOrder.totalAmount)}
+              </span>
+            </div>
+
+            <div className="mt-6 flex gap-3">
+              <Button
+                type="button"
+                onClick={handlePrint}
+                className="h-12 flex-1 gap-2 rounded-xl border-2 border-orange-200 bg-white px-5 text-base font-bold text-orange-700 hover:bg-orange-50"
+              >
+                <Printer className="size-5" aria-hidden="true" />
+                Print Again
+              </Button>
+              <Button
+                type="button"
+                onClick={handleNewOrder}
+                className="h-12 flex-1 gap-2 rounded-xl bg-orange-700 px-5 text-base font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800"
+              >
+                <Plus className="size-5" aria-hidden="true" />
+                New Order
+              </Button>
+            </div>
+          </div>
+        </article>
+
+        {/* Thermal Printer Receipt - Hidden on screen, visible in print */}
+        <div ref={printRef} className="thermal-receipt">
+          {/* Customer Copy */}
+          <div className="receipt-page">
+            <div className="text-center">
+              <h2 className="text-lg font-bold">{shopName}</h2>
+              <div className="my-2 text-4xl font-bold">
+                {tokenPrefix}{completedOrder.tokenNumber}
               </div>
-            ))}
+              <div className="text-xs">
+                {formatOrderDateTime(completedOrder.createdAt)}
+              </div>
+            </div>
+
+            <div className="my-3 border-b border-dashed border-black"></div>
+
+            <div className="space-y-1 text-xs">
+              {completedOrder.lines.map((line, index) => (
+                <div key={index} className="flex justify-between">
+                  <div className="flex-1">
+                    <div>{line.name}</div>
+                    <div className="text-[10px]">
+                      {formatQuantity(line.quantity, line.priceType)}
+                    </div>
+                  </div>
+                  <div className="font-bold">
+                    {formatMoney(line.lineTotal)}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="my-3 border-b border-dashed border-black"></div>
+
+            <div className="flex justify-between text-sm font-bold">
+              <span>TOTAL</span>
+              <span>{formatMoney(completedOrder.totalAmount)}</span>
+            </div>
+
+            <div className="my-3 border-b border-dashed border-black"></div>
+
+            <div className="my-2 text-center text-xl font-bold">
+              *** PAID ***
+            </div>
+
+            <div className="my-3 border-b border-dashed border-black"></div>
+
+            <div className="text-center text-xs">
+              Thank you for your visit!
+            </div>
+
+            <div className="mt-4 text-center text-[10px]">
+              Customer Copy
+            </div>
           </div>
 
-          <div className="mt-6 flex items-center justify-between rounded-xl bg-orange-50 px-4 py-3">
-            <span className="text-sm font-bold text-stone-800">Total</span>
-            <span className="text-lg font-extrabold text-orange-700">
-              {formatMoney(completedOrder.totalAmount)}
-            </span>
-          </div>
+          {/* Page Break */}
+          <div className="page-break"></div>
 
-          <Button
-            type="button"
-            onClick={handleNewOrder}
-            className="mt-6 h-12 w-full gap-2 rounded-xl bg-orange-700 px-5 text-base font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800"
-          >
-            <Plus className="size-5" aria-hidden="true" />
-            New Order
-          </Button>
+          {/* Packing Copy */}
+          <div className="receipt-page">
+            <div className="text-center">
+              <h2 className="text-sm font-bold">PACKING COPY</h2>
+              <div className="my-2 text-5xl font-bold">
+                {tokenPrefix}{completedOrder.tokenNumber}
+              </div>
+              <div className="text-xs">
+                {formatOrderDateTime(completedOrder.createdAt)}
+              </div>
+            </div>
+
+            <div className="my-3 border-b border-dashed border-black"></div>
+
+            <div className="space-y-1 text-xs">
+              {completedOrder.lines.map((line, index) => (
+                <div key={index} className="flex justify-between">
+                  <div className="flex-1">
+                    <div>{line.name}</div>
+                    <div className="text-[10px]">
+                      {formatQuantity(line.quantity, line.priceType)}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="my-3 border-b border-dashed border-black"></div>
+
+            <div className="my-3 border-b border-dashed border-black"></div>
+
+            <div className="mt-4 text-center text-[10px]">
+              Packing Copy
+            </div>
+          </div>
         </div>
-      </article>
+
+        <style>{`
+          @media print {
+            @page {
+              size: 80mm auto;
+              margin: 0;
+            }
+
+            body * {
+              visibility: hidden;
+            }
+
+            .thermal-receipt,
+            .thermal-receipt * {
+              visibility: visible;
+            }
+
+            .thermal-receipt {
+              position: absolute;
+              left: 0;
+              top: 0;
+              width: 100%;
+              font-family: 'Courier New', Courier, monospace;
+              font-size: 12px;
+              color: black;
+              background: white;
+            }
+
+            .receipt-page {
+              padding: 10px;
+              min-height: 100vh;
+              page-break-after: always;
+            }
+
+            .page-break {
+              page-break-after: always;
+            }
+
+            .thermal-receipt .border-b {
+              border-bottom-style: dashed !important;
+            }
+
+            .thermal-receipt .border-dashed {
+              border-style: dashed !important;
+            }
+          }
+
+          .thermal-receipt {
+            display: none;
+          }
+        `}</style>
+      </>
     );
   }
 

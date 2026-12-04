@@ -1,0 +1,32 @@
+import Link from "next/link";
+import { Store } from "lucide-react";
+
+import { LogoutButton } from "@/components/logout-button";
+
+export function AppHeader() {
+  return (
+    <header className="sticky top-0 z-40 border-b border-orange-100/80 bg-white/90 backdrop-blur-md">
+      <div className="mx-auto flex h-[72px] w-full max-w-6xl items-center justify-between gap-3 px-4 sm:h-20 sm:px-6">
+        <Link
+          href="/generate-token"
+          className="flex min-w-0 items-center gap-3 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2"
+          aria-label="Jalebi Point home"
+        >
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-orange-600 text-white shadow-lg shadow-orange-600/20 sm:size-12">
+            <Store className="size-5 sm:size-6" aria-hidden="true" />
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-lg font-extrabold tracking-tight text-stone-900 sm:text-xl">
+              Jalebi Point
+            </span>
+            <span className="block text-xs font-medium text-stone-500 sm:text-sm">
+              Shop manager
+            </span>
+          </span>
+        </Link>
+
+        <LogoutButton />
+      </div>
+    </header>
+  );
+}

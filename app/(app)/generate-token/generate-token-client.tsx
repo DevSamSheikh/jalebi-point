@@ -374,57 +374,6 @@ export function GenerateTokenClient({
             </div>
           </div>
         </div>
-
-        <style>{`
-          @media print {
-            @page {
-              size: 80mm auto;
-              margin: 0;
-            }
-
-            body * {
-              visibility: hidden;
-            }
-
-            .thermal-receipt,
-            .thermal-receipt * {
-              visibility: visible;
-            }
-
-            .thermal-receipt {
-              position: absolute;
-              left: 0;
-              top: 0;
-              width: 100%;
-              font-family: 'Courier New', Courier, monospace;
-              font-size: 12px;
-              color: black;
-              background: white;
-            }
-
-            .receipt-page {
-              padding: 10px;
-              min-height: 100vh;
-              page-break-after: always;
-            }
-
-            .page-break {
-              page-break-after: always;
-            }
-
-            .thermal-receipt .border-b {
-              border-bottom-style: dashed !important;
-            }
-
-            .thermal-receipt .border-dashed {
-              border-style: dashed !important;
-            }
-          }
-
-          .thermal-receipt {
-            display: none;
-          }
-        `}</style>
       </>
     );
   }

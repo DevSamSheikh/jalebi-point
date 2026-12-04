@@ -127,7 +127,7 @@ export function OrdersClient({
 
     return (
       <article className="mx-auto w-full max-w-md">
-        <div className="rounded-3xl border-2 border-orange-200 bg-white p-6 shadow-[0_24px_60px_-34px_rgba(124,45,18,0.38)] sm:p-8">
+        <div className="rounded-3xl border-2 border-stone-200 bg-white p-6 shadow-[0_24px_60px_-34px_rgba(0,0,0,0.15)] sm:p-8">
           <header className="mb-6">
             <Button
               type="button"
@@ -139,50 +139,83 @@ export function OrdersClient({
               Back to all orders
             </Button>
 
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-3xl font-extrabold tracking-tight text-stone-900">
-                  T-{selectedOrder.token_number}
+            <div className="space-y-4 border-b border-stone-200 pb-6">
+              <div className="text-center">
+                <h1 className="text-2xl font-extrabold tracking-tight text-stone-900">
+                  Receipt
                 </h1>
-                <p className="mt-1 text-sm font-semibold text-stone-500">
-                  {formatOrderDateTime(selectedOrder.created_at)}
-                </p>
               </div>
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold tracking-[0.12em] uppercase ${config.bgColor} ${config.textColor}`}
-              >
-                <StatusIcon className="size-3.5" aria-hidden="true" />
-                {config.label}
-              </span>
+
+              <div className="flex items-center justify-between text-sm">
+                <span className="font-semibold text-stone-600">Receipt ID</span>
+                <span className="font-bold text-stone-900">T-{selectedOrder.token_number}</span>
+              </div>
+
+              <div className="flex items-center justify-between text-sm">
+                <span className="font-semibold text-stone-600">Date</span>
+                <span className="font-semibold text-stone-900">
+                  {formatOrderDateTime(selectedOrder.created_at)}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between text-sm">
+                <span className="font-semibold text-stone-600">Status</span>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-bold tracking-[0.12em] uppercase ${config.bgColor} ${config.textColor}`}
+                >
+                  <StatusIcon className="size-3" aria-hidden="true" />
+                  {config.label}
+                </span>
+              </div>
             </div>
           </header>
 
-          <div className="space-y-3">
+          <div className="space-y-3 pb-6">
             {selectedItems.map((item) => (
               <div
                 key={item.id}
-                className="flex items-center justify-between border-b border-orange-100 pb-3 last:border-0"
+                className="flex items-start justify-between border-b border-stone-100 pb-3 last:border-0"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="text-base font-bold text-stone-900">
                     {item.product_name}
                   </p>
-                  <p className="text-sm font-semibold text-stone-500">
+                  <p className="mt-0.5 text-sm font-semibold text-stone-500">
                     {formatQuantity(item.quantity, item.price_type)}
                   </p>
+                  <p className="mt-0.5 text-xs font-semibold text-stone-400">
+                    {formatMoney(item.unit_price)} each
+                  </p>
                 </div>
-                <p className="text-base font-bold text-orange-700">
-                  {formatMoney(item.line_total)}
-                </p>
+                <div className="ml-3 text-right">
+                  <p className="text-base font-bold text-stone-900">
+                    {formatMoney(item.line_total)}
+                  </p>
+                </div>
               </div>
             ))}
           </div>
 
-          <div className="mt-6 flex items-center justify-between rounded-xl bg-orange-50 px-4 py-3">
-            <span className="text-sm font-bold text-stone-800">Total</span>
-            <span className="text-lg font-extrabold text-orange-700">
-              {formatMoney(selectedOrder.total_amount)}
-            </span>
+          <div className="border-t-2 border-dashed border-stone-200 pt-4">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-bold text-stone-600">Subtotal</span>
+              <span className="text-base font-bold text-stone-900">
+                {formatMoney(selectedOrder.total_amount)}
+              </span>
+            </div>
+
+            <div className="mt-3 flex items-center justify-between rounded-xl bg-stone-50 px-4 py-3">
+              <span className="text-sm font-bold text-stone-800">Total</span>
+              <span className="text-xl font-extrabold text-stone-900">
+                {formatMoney(selectedOrder.total_amount)}
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-6 text-center">
+            <p className="text-sm font-semibold text-stone-500">
+              Thanks for visiting! See you again soon!
+            </p>
           </div>
         </div>
       </article>
@@ -190,7 +223,7 @@ export function OrdersClient({
   }
 
   return (
-    <article className="mx-auto w-full max-w-4xl">
+    <article className="mx-auto w-full max-w-6xl">
       <header className="mb-6">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-100 px-3 py-1 text-[11px] font-bold tracking-[0.12em] text-orange-700 uppercase">
           <span className="size-1.5 rounded-full bg-orange-500" />
@@ -205,7 +238,7 @@ export function OrdersClient({
         </p>
       </header>
 
-      <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {orders.map((order) => {
           const status = order.status as OrderStatus;
           const config = statusConfig[status];

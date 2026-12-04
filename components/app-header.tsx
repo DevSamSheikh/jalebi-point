@@ -5,7 +5,7 @@ import { LogoutButton } from "@/components/logout-button";
 
 export function AppHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-orange-100/80 bg-white/90 backdrop-blur-md">
+    <header className="lg:hidden sticky top-0 z-40 border-b border-orange-100/80 bg-white/90 backdrop-blur-md">
       <div className="mx-auto flex h-[72px] w-full max-w-6xl items-center justify-between gap-3 px-4 sm:h-20 sm:px-6">
         <Link
           href="/generate-token"

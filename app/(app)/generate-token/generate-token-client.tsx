@@ -379,7 +379,7 @@ export function GenerateTokenClient({
   }
 
   return (
-    <article className="mx-auto w-full max-w-4xl pb-24">
+    <article className="mx-auto w-full max-w-6xl pb-24 lg:pb-8">
       <header className="mb-6">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-100 px-3 py-1 text-[11px] font-bold tracking-[0.12em] text-orange-700 uppercase">
           <span className="size-1.5 rounded-full bg-orange-500" />
@@ -408,122 +408,124 @@ export function GenerateTokenClient({
           </p>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {activeProducts.map((product) => (
-            <ProductPickerCard
-              key={product.id}
-              product={product}
-              onSelect={handleSelectProduct}
-            />
-          ))}
-        </div>
-      )}
-
-      {cart.length > 0 && (
-        <div className="fixed inset-x-0 bottom-16 z-30 border-t border-orange-100 bg-white/95 backdrop-blur-sm sm:inset-x-auto sm:right-6 sm:left-auto sm:w-96 sm:rounded-t-2xl sm:border-l sm:border-r">
-          <div className="flex h-full max-h-[50vh] flex-col">
-            <div className="flex items-center justify-between border-b border-orange-100 px-4 py-3">
-              <h2 className="text-sm font-bold text-stone-900">
-                Order ({cart.length})
-              </h2>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setCart([])}
-                className="h-8 gap-1 text-xs font-bold text-stone-500 hover:text-stone-900"
-              >
-                <X className="size-3.5" aria-hidden="true" />
-                Clear
-              </Button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto px-4 py-2">
-              <div className="space-y-2">
-                {cart.map((line) => (
-                  <div
-                    key={line.id}
-                    className="flex items-center justify-between rounded-xl border border-orange-100 bg-orange-50/40 px-3 py-2.5"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold text-stone-900">
-                        {line.product.name}
-                      </p>
-                      <p className="text-xs font-semibold text-stone-500">
-                        {formatQuantity(line.quantity, line.product.price_type)} ·{" "}
-                        {formatMoney(line.product.price * line.quantity)}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleEditLine(line.id)}
-                        className="h-8 w-8 gap-0 p-0 text-stone-500 hover:bg-orange-100 hover:text-orange-700"
-                      >
-                        <Pencil className="size-3.5" aria-hidden="true" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleRemoveLine(line.id)}
-                        className="h-8 w-8 gap-0 p-0 text-stone-500 hover:bg-red-50 hover:text-red-700"
-                      >
-                        <Trash2 className="size-3.5" aria-hidden="true" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="border-t border-orange-100 px-4 py-3">
-              <div className="mb-3 flex items-center justify-between">
-                <span className="text-sm font-bold text-stone-800">Total</span>
-                <span className="text-lg font-extrabold text-orange-700">
-                  {formatMoney(totalAmount)}
-                </span>
-              </div>
-
-              {saveError && (
-                <div
-                  role="alert"
-                  aria-live="polite"
-                  className="mb-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm leading-6 text-red-800"
-                >
-                  <AlertCircle
-                    className="mt-0.5 size-4 shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span>{saveError}</span>
-                </div>
-              )}
-
-              <Button
-                type="button"
-                onClick={handleGenerateToken}
-                disabled={isSaving}
-                className="h-12 w-full gap-2 rounded-xl bg-orange-700 px-5 text-base font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isSaving ? (
-                  <>
-                    <Loader2
-                      className="size-5 animate-spin"
-                      aria-hidden="true"
-                    />
-                    Saving...
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="size-5" aria-hidden="true" />
-                    Payment Received & Generate Token
-                  </>
-                )}
-              </Button>
-            </div>
+        <div className="lg:grid lg:grid-cols-[1fr,400px] lg:gap-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {activeProducts.map((product) => (
+              <ProductPickerCard
+                key={product.id}
+                product={product}
+                onSelect={handleSelectProduct}
+              />
+            ))}
           </div>
+
+          {cart.length > 0 && (
+            <div className="fixed inset-x-0 bottom-16 z-30 border-t border-orange-100 bg-white/95 backdrop-blur-sm lg:sticky lg:top-8 lg:bottom-auto lg:right-0 lg:left-auto lg:z-10 lg:rounded-2xl lg:border lg:shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:inset-x-auto sm:right-6 sm:left-auto sm:w-96 sm:rounded-t-2xl sm:border-l sm:border-r">
+              <div className="flex h-full max-h-[50vh] flex-col lg:max-h-[calc(100vh-8rem)]">
+                <div className="flex items-center justify-between border-b border-orange-100 px-4 py-3">
+                  <h2 className="text-sm font-bold text-stone-900">
+                    Order ({cart.length})
+                  </h2>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setCart([])}
+                    className="h-8 gap-1 text-xs font-bold text-stone-500 hover:text-stone-900"
+                  >
+                    <X className="size-3.5" aria-hidden="true" />
+                    Clear
+                  </Button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto px-4 py-2">
+                  <div className="space-y-2">
+                    {cart.map((line) => (
+                      <div
+                        key={line.id}
+                        className="flex items-center justify-between rounded-xl border border-orange-100 bg-orange-50/40 px-3 py-2.5"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-bold text-stone-900">
+                            {line.product.name}
+                          </p>
+                          <p className="text-xs font-semibold text-stone-500">
+                            {formatQuantity(line.quantity, line.product.price_type)} ·{" "}
+                            {formatMoney(line.product.price * line.quantity)}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleEditLine(line.id)}
+                            className="h-8 w-8 gap-0 p-0 text-stone-500 hover:bg-orange-100 hover:text-orange-700"
+                          >
+                            <Pencil className="size-3.5" aria-hidden="true" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleRemoveLine(line.id)}
+                            className="h-8 w-8 gap-0 p-0 text-stone-500 hover:bg-red-50 hover:text-red-700"
+                          >
+                            <Trash2 className="size-3.5" aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="border-t border-orange-100 px-4 py-3">
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="text-sm font-bold text-stone-800">Total</span>
+                    <span className="text-lg font-extrabold text-orange-700">
+                      {formatMoney(totalAmount)}
+                    </span>
+                  </div>
+
+                  {saveError && (
+                    <div
+                      role="alert"
+                      aria-live="polite"
+                      className="mb-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm leading-6 text-red-800"
+                    >
+                      <AlertCircle
+                        className="mt-0.5 size-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>{saveError}</span>
+                    </div>
+                  )}
+
+                  <Button
+                    type="button"
+                    onClick={handleGenerateToken}
+                    disabled={isSaving}
+                    className="h-12 w-full gap-2 rounded-xl bg-orange-700 px-5 text-base font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isSaving ? (
+                      <>
+                        <Loader2
+                          className="size-5 animate-spin"
+                          aria-hidden="true"
+                        />
+                        Saving...
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="size-5" aria-hidden="true" />
+                        Payment Received & Generate Token
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

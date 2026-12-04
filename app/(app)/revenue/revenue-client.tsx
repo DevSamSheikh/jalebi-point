@@ -177,7 +177,7 @@ export function RevenueClient({
   const { metrics, dailySales, topProducts, expenses } = data;
 
   return (
-    <article className="mx-auto w-full max-w-6xl">
+    <article className="mx-auto w-full max-w-7xl">
       <header className="mb-6 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-100 px-3 py-1 text-[11px] font-bold tracking-[0.12em] text-orange-700 uppercase">
@@ -298,9 +298,9 @@ export function RevenueClient({
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-3">
         {/* Daily Sales Chart */}
-        <div className="rounded-2xl border border-orange-100 bg-white p-6 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)]">
+        <div className="lg:col-span-2 rounded-2xl border border-orange-100 bg-white p-6 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)]">
           <h2 className="mb-4 text-lg font-bold text-stone-900">
             Daily Sales
           </h2>
@@ -309,7 +309,7 @@ export function RevenueClient({
               No sales data for this period
             </div>
           ) : (
-            <ResponsiveContainer width="100%" height={256}>
+            <ResponsiveContainer width="100%" height={300}>
               <BarChart data={dailySales}>
                 <XAxis
                   dataKey="date"
@@ -389,7 +389,7 @@ export function RevenueClient({
             No expenses for this period
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {expenses.map((expense) => (
               <div
                 key={expense.id}

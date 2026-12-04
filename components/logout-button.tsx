@@ -6,8 +6,31 @@ import { useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { logout } from "@/lib/auth/actions";
 
-function LogoutSubmitButton() {
+type LogoutButtonProps = {
+  variant?: "default" | "compact";
+};
+
+function LogoutSubmitButton({ variant = "default" }: LogoutButtonProps) {
   const { pending } = useFormStatus();
+
+  if (variant === "compact") {
+    return (
+      <Button
+        type="submit"
+        variant="ghost"
+        size="sm"
+        disabled={pending}
+        className="h-8 w-8 shrink-0 gap-0 p-0 text-stone-500 hover:bg-orange-100 hover:text-orange-700"
+        aria-label="Logout"
+      >
+        {pending ? (
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <LogOut className="size-4" aria-hidden="true" />
+        )}
+      </Button>
+    );
+  }
 
   return (
     <Button
@@ -26,10 +49,10 @@ function LogoutSubmitButton() {
   );
 }
 
-export function LogoutButton() {
+export function LogoutButton({ variant = "default" }: LogoutButtonProps = {}) {
   return (
     <form action={logout}>
-      <LogoutSubmitButton />
+      <LogoutSubmitButton variant={variant} />
     </form>
   );
 }

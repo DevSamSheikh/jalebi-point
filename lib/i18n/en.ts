@@ -487,6 +487,22 @@ export const en = {
   "server.loginUnreachable":
     "Supabase could not be reached. Check the environment variables and try again.",
 
+  "sync.online": "Online",
+  "sync.offline": "Offline",
+  "sync.pendingOne": "{count} waiting to sync",
+  "sync.pendingMany": "{count} waiting to sync",
+  "sync.lastSynced": "Last synced at {time}",
+  "order.orderType": "Order type",
+  "order.dineIn": "Dine in",
+  "order.takeaway": "Take away",
+
+  "settings.account": "Account",
+  "settings.accountHint": "Sign out of this device when your shift ends.",
+
+  "sync.loading": "Loading saved data…",
+  "sync.internetRequired":
+    "Internet required. Reconnect to make changes, or keep selling from the saved data.",
+
   "error.title": "Something went wrong",
   "error.hint":
     "This page could not load. Check your connection and try again.",

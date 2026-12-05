@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { useTranslation } from "@/components/language-provider";
+import { useOnlineStatus } from "@/components/offline-banner";
 import { ProductCard } from "@/components/products/product-card";
 import { useShopSettings } from "@/components/shop-settings-provider";
 import { ProductFormDialog } from "@/components/products/product-form-dialog";
@@ -30,8 +31,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { translateServerMessage } from "@/lib/i18n/server-messages";
 import { deleteProduct, setProductActive } from "@/lib/products/actions";
+import { syncNow } from "@/lib/db/sync";
 import { productDisplayName } from "@/lib/products/format";
-import { createClient } from "@/lib/supabase/client";
 import type { Product } from "@/lib/supabase/database.types";
 
 type ProductsClientProps = {
@@ -42,6 +43,7 @@ type ProductsClientProps = {
 export function ProductsClient({ products, loadError }: ProductsClientProps) {
   const { language, t } = useTranslation();
   const { currencySymbol } = useShopSettings();
+  const isOnline = useOnlineStatus();
   const router = useRouter();
   const [formOpen, setFormOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -64,31 +66,23 @@ export function ProductsClient({ products, loadError }: ProductsClientProps) {
     return () => window.clearTimeout(timer);
   }, [successMessage]);
 
-  useEffect(() => {
-    const supabase = createClient();
-    const channel = supabase
-      .channel("products-live")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "products" },
-        () => {
-          router.refresh();
-        },
-      )
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [router]);
-
   function openAddDialog() {
+    if (!isOnline) {
+      setActionError(t("sync.internetRequired"));
+      return;
+    }
+
     setEditingProduct(null);
     setActionError(null);
     setFormOpen(true);
   }
 
   function openEditDialog(product: Product) {
+    if (!isOnline) {
+      setActionError(t("sync.internetRequired"));
+      return;
+    }
+
     setEditingProduct(product);
     setActionError(null);
     setFormOpen(true);
@@ -103,10 +97,16 @@ export function ProductsClient({ products, loadError }: ProductsClientProps) {
     closeFormDialog();
     setActionError(null);
     setSuccessMessage(message);
+    void syncNow();
   }
 
   async function handleToggle(product: Product) {
     if (pendingToggleId !== null) {
+      return;
+    }
+
+    if (!isOnline) {
+      setActionError(t("sync.internetRequired"));
       return;
     }
 
@@ -118,6 +118,7 @@ export function ProductsClient({ products, loadError }: ProductsClientProps) {
     setPendingToggleId(null);
 
     if (result.ok) {
+      void syncNow();
       setSuccessMessage(result.message);
     } else {
       setActionError(result.message);
@@ -129,6 +130,11 @@ export function ProductsClient({ products, loadError }: ProductsClientProps) {
       return;
     }
 
+    if (!isOnline) {
+      setDeleteError(t("sync.internetRequired"));
+      return;
+    }
+
     setIsDeleting(true);
     setDeleteError(null);
 
@@ -137,6 +143,7 @@ export function ProductsClient({ products, loadError }: ProductsClientProps) {
     setIsDeleting(false);
 
     if (result.ok) {
+      void syncNow();
       setDeleteTarget(null);
       setActionError(null);
       setSuccessMessage(result.message);
@@ -164,7 +171,7 @@ export function ProductsClient({ products, loadError }: ProductsClientProps) {
         <Button
           type="button"
           onClick={openAddDialog}
-          className="h-12 w-full shrink-0 gap-2 rounded-xl bg-orange-700 px-5 text-base font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:w-auto"
+          className="h-12 w-full shrink-0 gap-2 rounded-lg bg-orange-700 px-4 text-base font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:w-auto"
         >
           <Plus className="size-5" aria-hidden="true" />
           {t("products.add")}
@@ -172,8 +179,8 @@ export function ProductsClient({ products, loadError }: ProductsClientProps) {
       </header>
 
       {loadError ? (
-        <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 px-5 py-8 text-center sm:px-8">
-          <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-red-100 text-red-700">
+        <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-5 py-8 text-center sm:px-8">
+          <span className="mx-auto flex size-12 items-center justify-center rounded-lg bg-red-100 text-red-700">
             <AlertCircle className="size-6" aria-hidden="true" />
           </span>
           <h2 className="mt-4 text-lg font-bold text-stone-900">
@@ -186,15 +193,15 @@ export function ProductsClient({ products, loadError }: ProductsClientProps) {
             type="button"
             variant="outline"
             onClick={() => router.refresh()}
-            className="mt-5 h-11 gap-2 rounded-xl border-red-200 bg-white text-sm font-bold text-red-700 hover:bg-red-50"
+            className="mt-5 h-11 gap-2 rounded-lg border-red-200 bg-white text-sm font-bold text-red-700 hover:bg-red-50"
           >
             <RefreshCw className="size-4" aria-hidden="true" />
             {t("products.tryAgain")}
           </Button>
         </div>
       ) : products.length === 0 ? (
-        <div className="mt-6 rounded-2xl border-2 border-dashed border-orange-200 bg-white/70 px-6 py-14 text-center">
-          <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-orange-100 text-orange-700 ring-1 ring-orange-200">
+        <div className="mt-6 rounded-xl border-2 border-dashed border-orange-200 bg-white/70 px-6 py-14 text-center">
+          <span className="mx-auto flex size-14 items-center justify-center rounded-xl bg-orange-100 text-orange-700 ring-1 ring-orange-200">
             <PackageOpen className="size-7" aria-hidden="true" />
           </span>
           <h2 className="mt-5 text-xl font-extrabold tracking-tight text-stone-900">
@@ -206,7 +213,7 @@ export function ProductsClient({ products, loadError }: ProductsClientProps) {
           <Button
             type="button"
             onClick={openAddDialog}
-            className="mt-6 h-12 gap-2 rounded-xl bg-orange-700 px-5 text-base font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800"
+            className="mt-6 h-12 gap-2 rounded-lg bg-orange-700 px-4 text-base font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800"
           >
             <Plus className="size-5" aria-hidden="true" />
             {t("products.add")}
@@ -326,7 +333,7 @@ export function ProductsClient({ products, loadError }: ProductsClientProps) {
           <AlertDialogFooter>
             <AlertDialogCancel
               disabled={isDeleting}
-              className="h-11 w-full rounded-xl border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
+              className="h-11 w-full rounded-lg border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
             >
               {t("common.cancel")}
             </AlertDialogCancel>
@@ -337,7 +344,7 @@ export function ProductsClient({ products, loadError }: ProductsClientProps) {
                 event.preventDefault();
                 void handleDelete();
               }}
-              className="h-11 w-full gap-2 rounded-xl text-sm font-bold sm:w-auto"
+              className="h-11 w-full gap-2 rounded-lg text-sm font-bold sm:w-auto"
             >
               {isDeleting ? (
                 <Loader2

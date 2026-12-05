@@ -1,0 +1,55 @@
+"use client";
+
+import { db } from "@/lib/db/local-db";
+import { karachiDateKey } from "@/lib/orders/format";
+import type { DailyClosing } from "@/lib/supabase/database.types";
+
+import {
+  buildClosingDay,
+  buildDayTotals,
+  type ClosingDay,
+} from "./compute";
+
+const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Same shape as the server loader, read from the local cache. */
+export async function getClosingDay(
+  dateKeyInput: string,
+): Promise<ClosingDay> {
+  const dateKey = DATE_KEY_PATTERN.test(dateKeyInput)
+    ? dateKeyInput
+    : karachiDateKey();
+
+  const orders = await db.orders.where("order_date").equals(dateKey).toArray();
+  const expenses = await db.expenses
+    .where("expense_date")
+    .equals(dateKey)
+    .toArray();
+
+  const soldOrderIds = orders
+    .filter((order) => order.status !== "cancelled")
+    .map((order) => order.id);
+
+  const items = soldOrderIds.length
+    ? await db.order_items.where("order_id").anyOf(soldOrderIds).toArray()
+    : [];
+
+  const closing =
+    (await db.daily_closings.where("closing_date").equals(dateKey).first()) ??
+    null;
+
+  return buildClosingDay(
+    dateKey,
+    buildDayTotals(orders, items, expenses),
+    closing,
+  );
+}
+
+/** Past closings, newest first. */
+export async function getClosingHistory(limit = 30): Promise<DailyClosing[]> {
+  return db.daily_closings
+    .orderBy("closing_date")
+    .reverse()
+    .limit(limit)
+    .toArray();
+}

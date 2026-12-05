@@ -18,7 +18,7 @@ export function PagePlaceholder({
   return (
     <article className="mx-auto w-full max-w-4xl">
       <header className="flex items-start gap-4 sm:gap-5">
-        <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-orange-100 text-orange-700 ring-1 ring-orange-200/80 sm:size-16">
+        <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-orange-700 ring-1 ring-orange-200/80 sm:size-16">
           <Icon className="size-7 sm:size-8" strokeWidth={2.2} aria-hidden="true" />
         </div>
         <div className="min-w-0">
@@ -39,7 +39,7 @@ export function PagePlaceholder({
         <CardContent className="grid p-0 lg:grid-cols-[1.15fr_0.85fr]">
           <div className="p-6 sm:p-8">
             <div className="flex items-center gap-3">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-orange-100 text-orange-700">
+              <span className="flex size-10 items-center justify-center rounded-lg bg-orange-100 text-orange-700">
                 <Check className="size-5" strokeWidth={2.8} aria-hidden="true" />
               </span>
               <div>

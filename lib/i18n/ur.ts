@@ -487,6 +487,22 @@ export const ur: Record<TranslationKey, string> = {
   "server.loginUnreachable":
     "Supabase سے رابطہ نہیں ہو سکا۔ environment variables چیک کر کے دوبارہ کوشش کریں۔",
 
+  "sync.online": "آن لائن",
+  "sync.offline": "آف لائن",
+  "sync.pendingOne": "{count} سِنک ہونا باقی",
+  "sync.pendingMany": "{count} سِنک ہونا باقی",
+  "sync.lastSynced": "آخری سِنک {time}",
+  "order.orderType": "آرڈر کی قسم",
+  "order.dineIn": "یہیں کھائیں",
+  "order.takeaway": "پارسل",
+
+  "settings.account": "اکاؤنٹ",
+  "settings.accountHint": "شفٹ ختم ہونے پر اس ڈیوائس سے سائن آوٹ کریں۔",
+
+  "sync.loading": "محفوظ ڈیٹا لوڈ ہو رہا ہے…",
+  "sync.internetRequired":
+    "انٹرنیٹ درکار ہے۔ تبدیلی کے لیے دوبارہ جڑیں، یا محفوظ ڈیٹا سے فروخت جاری رکھیں۔",
+
   "error.title": "کچھ غلط ہو گیا",
   "error.hint":
     "یہ صفحہ لوڈ نہیں ہو سکا۔ اپنا کنکشن چیک کر کے دوبارہ کوشش کریں۔",

@@ -59,6 +59,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { syncNow } from "@/lib/db/sync";
 import {
   createExpense,
   deleteExpense,
@@ -70,16 +71,18 @@ import {
   karachiDateKey,
 } from "@/lib/orders/format";
 import {
-  getRevenueData,
   type RevenueData,
   type RevenueRange,
   type TimePeriod,
 } from "@/lib/revenue/actions";
+import { getRevenueData } from "@/lib/revenue/local";
 import type { Expense } from "@/lib/supabase/database.types";
 
 type RevenueClientProps = {
   initialPeriod: TimePeriod;
   initialData: RevenueData;
+  /** Changes when cached rows change, so the current period refreshes. */
+  dataVersion?: string;
 };
 
 const EXPENSE_CATEGORIES = ["Ingredients", "Gas", "Staff", "Other"] as const;
@@ -217,6 +220,7 @@ function SalesTooltip({ active, label, payload }: SalesTooltipProps) {
 export function RevenueClient({
   initialPeriod,
   initialData,
+  dataVersion,
 }: RevenueClientProps) {
   const { t } = useTranslation();
   const { currencySymbol } = useShopSettings();
@@ -273,6 +277,19 @@ export function RevenueClient({
     },
     [],
   );
+
+  // Realtime/local changes should refresh whatever period is on screen.
+  useEffect(() => {
+    if (dataVersion === undefined) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      void loadRevenue(period, customRange ?? undefined);
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [dataVersion, period, customRange, loadRevenue]);
 
   function openDateDialog() {
     const base = customRange ?? {
@@ -402,6 +419,7 @@ export function RevenueClient({
     setIsSavingExpense(false);
 
     if (result.ok) {
+      void syncNow();
       const wasEditing = editingExpense !== null;
 
       closeExpenseDialog();
@@ -427,6 +445,7 @@ export function RevenueClient({
     setIsDeletingExpense(false);
 
     if (result.ok) {
+      void syncNow();
       setDeleteTarget(null);
       setSuccessMessage(t("expense.deleted"));
       void loadRevenue(period, customRange ?? undefined);
@@ -530,7 +549,7 @@ export function RevenueClient({
         <div
           role="group"
           aria-label={t("revenue.periodAria")}
-          className="flex min-w-0 flex-1 gap-1 rounded-2xl border border-orange-100 bg-white p-1 shadow-[0_16px_40px_-34px_rgba(124,45,18,0.5)]"
+          className="flex min-w-0 flex-1 gap-1 rounded-lg border border-orange-100 bg-white p-1 shadow-[0_16px_40px_-34px_rgba(124,45,18,0.5)]"
         >
           {PERIODS.map((option) => {
             const isActive = period === option.id;
@@ -541,7 +560,7 @@ export function RevenueClient({
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => handlePeriodChange(option.id)}
-                className={`h-11 min-w-0 flex-1 rounded-xl px-2 text-[13px] font-bold whitespace-nowrap transition-colors sm:text-sm ${
+                className={`h-11 min-w-0 flex-1 rounded-md px-3 text-[13px] font-bold whitespace-nowrap transition-colors sm:text-sm ${
                   isActive
                     ? "bg-orange-600 text-white shadow-lg shadow-orange-600/25"
                     : "text-stone-600 hover:bg-orange-50 hover:text-orange-700"
@@ -561,7 +580,7 @@ export function RevenueClient({
           onClick={handleRefresh}
           disabled={isLoading}
           aria-label={t("revenue.refresh")}
-          className="size-12 shrink-0 rounded-2xl border-orange-100 bg-white text-stone-600 hover:bg-orange-50 hover:text-orange-700"
+          className="size-12 shrink-0 rounded-lg border-orange-100 bg-white text-stone-600 hover:bg-orange-50 hover:text-orange-700"
         >
           <RefreshCw
             className={`size-4 ${isLoading ? "animate-spin" : ""}`}
@@ -588,11 +607,11 @@ export function RevenueClient({
           return (
             <div
               key={card.label}
-              className="rounded-2xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-5"
+              className="rounded-xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-5"
             >
               <div className="flex items-center gap-2">
                 <span
-                  className={`flex size-8 shrink-0 items-center justify-center rounded-xl sm:size-9 ${card.iconClass}`}
+                  className={`flex size-8 shrink-0 items-center justify-center rounded-lg sm:size-9 ${card.iconClass}`}
                 >
                   <Icon className="size-4" aria-hidden="true" />
                 </span>
@@ -615,7 +634,7 @@ export function RevenueClient({
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         {/* Daily chart */}
-        <section className="rounded-2xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6 lg:col-span-2">
+        <section className="rounded-xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6 lg:col-span-2">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-stone-900 sm:text-lg">
@@ -692,7 +711,7 @@ export function RevenueClient({
             </div>
           ) : (
             <div className="mt-4 flex h-64 flex-col items-center justify-center rounded-xl border-2 border-dashed border-orange-100 bg-orange-50/30 px-4 text-center sm:h-80">
-              <span className="flex size-12 items-center justify-center rounded-2xl bg-white text-orange-600 ring-1 ring-orange-100">
+              <span className="flex size-12 items-center justify-center rounded-lg bg-white text-orange-600 ring-1 ring-orange-100">
                 <TrendingUp className="size-5" aria-hidden="true" />
               </span>
               <p className="mt-3 text-sm font-bold text-stone-900">
@@ -708,14 +727,14 @@ export function RevenueClient({
         </section>
 
         {/* Top products */}
-        <section className="rounded-2xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
+        <section className="rounded-xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
           <h2 className="text-base font-bold text-stone-900 sm:text-lg">
             {t("revenue.topProducts")}
           </h2>
 
           {topProducts.length === 0 ? (
             <div className="mt-4 flex h-56 flex-col items-center justify-center text-center">
-              <span className="flex size-12 items-center justify-center rounded-2xl bg-orange-50 text-orange-500">
+              <span className="flex size-12 items-center justify-center rounded-lg bg-orange-50 text-orange-500">
                 <PackageOpen className="size-5" aria-hidden="true" />
               </span>
               <p className="mt-3 text-sm font-bold text-stone-900">
@@ -730,7 +749,7 @@ export function RevenueClient({
               {topProducts.map((product, index) => (
                 <li
                   key={product.productName}
-                  className="flex items-center gap-3 rounded-2xl bg-orange-50 px-3 py-3"
+                  className="flex items-center gap-3 rounded-xl bg-orange-50 px-3 py-3"
                 >
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white text-orange-600 shadow-sm ring-1 ring-orange-100">
                     {index === 0 ? (
@@ -766,7 +785,7 @@ export function RevenueClient({
       </div>
 
       {/* Expenses */}
-      <section className="mt-4 rounded-2xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
+      <section className="mt-4 rounded-xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-base font-bold text-stone-900 sm:text-lg">
@@ -788,7 +807,7 @@ export function RevenueClient({
           <Button
             type="button"
             onClick={openAddExpenseDialog}
-            className="h-11 shrink-0 gap-1.5 rounded-xl bg-orange-700 px-3.5 text-sm font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:px-4"
+            className="h-11 shrink-0 gap-1.5 rounded-lg bg-orange-700 px-3.5 text-sm font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:px-4"
           >
             <Plus className="size-4" aria-hidden="true" />
             <span className="hidden sm:inline">{t("revenue.add")}</span>
@@ -906,7 +925,7 @@ export function RevenueClient({
                 }
                 placeholder={t("expense.titlePlaceholder")}
                 required
-                className="h-11 rounded-xl border-orange-200 bg-orange-50/40"
+                className="h-11 rounded-lg border-orange-200 bg-orange-50/40"
               />
             </div>
 
@@ -929,7 +948,7 @@ export function RevenueClient({
                   setExpenseForm({ ...expenseForm, amount: e.target.value })
                 }
                 placeholder="0"
-                className="h-11 rounded-xl border-orange-200 bg-orange-50/40"
+                className="h-11 rounded-lg border-orange-200 bg-orange-50/40"
               />
             </div>
 
@@ -946,7 +965,7 @@ export function RevenueClient({
                   setExpenseForm({ ...expenseForm, category: value })
                 }
               >
-                <SelectTrigger className="h-11 rounded-xl border-orange-200 bg-orange-50/40">
+                <SelectTrigger className="h-11 rounded-lg border-orange-200 bg-orange-50/40">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -973,7 +992,7 @@ export function RevenueClient({
                 onChange={(e) =>
                   setExpenseForm({ ...expenseForm, expenseDate: e.target.value })
                 }
-                className="h-11 rounded-xl border-orange-200 bg-orange-50/40"
+                className="h-11 rounded-lg border-orange-200 bg-orange-50/40"
               />
             </div>
 
@@ -998,7 +1017,7 @@ export function RevenueClient({
               variant="outline"
               onClick={closeExpenseDialog}
               disabled={isSavingExpense}
-              className="h-11 w-full rounded-xl border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
+              className="h-11 w-full rounded-lg border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
             >
               {t("common.cancel")}
             </Button>
@@ -1006,7 +1025,7 @@ export function RevenueClient({
               type="button"
               onClick={handleSaveExpense}
               disabled={isSavingExpense}
-              className="h-11 w-full rounded-xl bg-orange-700 text-sm font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:w-auto"
+              className="h-11 w-full rounded-lg bg-orange-700 text-sm font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:w-auto"
             >
               {isSavingExpense ? (
                 <>
@@ -1066,7 +1085,7 @@ export function RevenueClient({
           <AlertDialogFooter>
             <AlertDialogCancel
               disabled={isDeletingExpense}
-              className="h-11 w-full rounded-xl border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
+              className="h-11 w-full rounded-lg border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
             >
               {t("expense.keep")}
             </AlertDialogCancel>
@@ -1077,7 +1096,7 @@ export function RevenueClient({
                 event.preventDefault();
                 void handleConfirmDelete();
               }}
-              className="h-11 w-full gap-2 rounded-xl text-sm font-bold sm:w-auto"
+              className="h-11 w-full gap-2 rounded-lg text-sm font-bold sm:w-auto"
             >
               {isDeletingExpense ? (
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -1122,7 +1141,7 @@ export function RevenueClient({
                 value={draftStart}
                 max={todayKey}
                 onChange={(event) => setDraftStart(event.target.value)}
-                className="h-12 rounded-xl border-orange-200 bg-orange-50/40 px-3 text-base"
+                className="h-12 rounded-lg border-orange-200 bg-orange-50/40 px-3 text-base"
               />
             </div>
 
@@ -1139,7 +1158,7 @@ export function RevenueClient({
                 value={draftEnd}
                 max={todayKey}
                 onChange={(event) => setDraftEnd(event.target.value)}
-                className="h-12 rounded-xl border-orange-200 bg-orange-50/40 px-3 text-base"
+                className="h-12 rounded-lg border-orange-200 bg-orange-50/40 px-3 text-base"
               />
             </div>
           </div>
@@ -1158,14 +1177,14 @@ export function RevenueClient({
               type="button"
               variant="outline"
               onClick={() => setDateDialogOpen(false)}
-              className="h-11 w-full rounded-xl border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
+              className="h-11 w-full rounded-lg border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
             >
               {t("common.cancel")}
             </Button>
             <Button
               type="button"
               onClick={applyCustomRange}
-              className="h-11 w-full rounded-xl bg-orange-700 text-sm font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:w-auto"
+              className="h-11 w-full rounded-lg bg-orange-700 text-sm font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:w-auto"
             >
               {t("dateRange.apply")}
             </Button>

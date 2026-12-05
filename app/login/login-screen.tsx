@@ -11,13 +11,13 @@ function LoginFormFallback() {
     <div className="mt-7 space-y-5" aria-hidden="true">
       <div className="space-y-2">
         <div className="h-4 w-28 rounded bg-orange-100" />
-        <div className="h-12 rounded-xl bg-orange-50" />
+        <div className="h-12 rounded-lg bg-orange-50" />
       </div>
       <div className="space-y-2">
         <div className="h-4 w-20 rounded bg-orange-100" />
-        <div className="h-12 rounded-xl bg-orange-50" />
+        <div className="h-12 rounded-lg bg-orange-50" />
       </div>
-      <div className="h-12 rounded-xl bg-orange-100" />
+      <div className="h-12 rounded-lg bg-orange-100" />
     </div>
   );
 }
@@ -35,7 +35,7 @@ export function LoginScreen() {
         <div className="absolute -end-32 bottom-0 size-[28rem] rounded-full bg-orange-100/80 blur-3xl" />
       </div>
 
-      <div className="grid w-full max-w-6xl overflow-hidden rounded-3xl bg-white shadow-[0_30px_80px_-36px_rgba(124,45,18,0.45)] ring-1 ring-orange-100 lg:grid-cols-[1.05fr_0.95fr]">
+      <div className="grid w-full max-w-6xl overflow-hidden rounded-xl bg-white shadow-[0_30px_80px_-36px_rgba(124,45,18,0.45)] ring-1 ring-orange-100 lg:grid-cols-[1.05fr_0.95fr]">
         <section className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-orange-700 via-orange-700 to-orange-800 p-10 text-white lg:flex xl:p-12">
           <div
             className="absolute -top-24 -end-20 size-72 rounded-full bg-orange-400/20 blur-3xl"
@@ -47,7 +47,7 @@ export function LoginScreen() {
           />
 
           <div className="relative flex items-center gap-3">
-            <span className="flex size-12 items-center justify-center rounded-2xl bg-white text-orange-700 shadow-lg shadow-orange-950/20">
+            <span className="flex size-12 items-center justify-center rounded-lg bg-white text-orange-700 shadow-lg shadow-orange-950/20">
               <Store className="size-6" aria-hidden="true" />
             </span>
             <div>
@@ -74,19 +74,19 @@ export function LoginScreen() {
 
             <ul className="mt-8 space-y-3.5 text-sm font-medium text-orange-50">
               <li className="flex items-center gap-3">
-                <span className="flex size-9 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15">
+                <span className="flex size-9 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/15">
                   <ShieldCheck className="size-5" aria-hidden="true" />
                 </span>
                 {t("login.featureOwner")}
               </li>
               <li className="flex items-center gap-3">
-                <span className="flex size-9 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15">
+                <span className="flex size-9 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/15">
                   <Clock3 className="size-5" aria-hidden="true" />
                 </span>
                 {t("login.featureTimezone")}
               </li>
               <li className="flex items-center gap-3">
-                <span className="flex size-9 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15">
+                <span className="flex size-9 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/15">
                   <Banknote className="size-5" aria-hidden="true" />
                 </span>
                 {t("login.featureCurrency")}
@@ -101,7 +101,7 @@ export function LoginScreen() {
 
         <section className="flex flex-col justify-center p-6 sm:p-10 lg:p-12">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <span className="flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-orange-600 text-white shadow-lg shadow-orange-600/20">
+            <span className="flex size-12 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 to-orange-600 text-white shadow-lg shadow-orange-600/20">
               <Store className="size-6" aria-hidden="true" />
             </span>
             <div>

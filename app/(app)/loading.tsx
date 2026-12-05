@@ -5,7 +5,7 @@ export default function AppLoading() {
 
       <div className="animate-pulse space-y-3">
         <div className="h-6 w-28 rounded-full bg-orange-100" />
-        <div className="h-10 w-56 rounded-xl bg-orange-100/80" />
+        <div className="h-10 w-56 rounded-lg bg-orange-100/80" />
         <div className="h-5 w-full max-w-md rounded-lg bg-orange-100/60" />
       </div>
 
@@ -13,14 +13,14 @@ export default function AppLoading() {
         {[0, 1, 2, 3].map((item) => (
           <div
             key={item}
-            className="h-28 animate-pulse rounded-2xl border border-orange-100 bg-white"
+            className="h-28 animate-pulse rounded-xl border border-orange-100 bg-white"
           />
         ))}
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <div className="h-72 animate-pulse rounded-2xl border border-orange-100 bg-white lg:col-span-2" />
-        <div className="h-72 animate-pulse rounded-2xl border border-orange-100 bg-white" />
+        <div className="h-72 animate-pulse rounded-xl border border-orange-100 bg-white lg:col-span-2" />
+        <div className="h-72 animate-pulse rounded-xl border border-orange-100 bg-white" />
       </div>
     </div>
   );

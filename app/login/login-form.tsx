@@ -45,7 +45,7 @@ export function LoginForm() {
             placeholder={t("login.emailPlaceholder")}
             required
             disabled={isPending}
-            className="h-12 rounded-xl border-orange-200 bg-orange-50/40 ps-11 text-base shadow-sm placeholder:text-stone-400 focus-visible:border-orange-500 focus-visible:ring-orange-500/25"
+            className="h-12 rounded-lg border-orange-200 bg-orange-50/40 ps-11 text-base shadow-sm placeholder:text-stone-400 focus-visible:border-orange-500 focus-visible:ring-orange-500/25"
           />
         </div>
       </div>
@@ -70,7 +70,7 @@ export function LoginForm() {
             placeholder={t("login.passwordPlaceholder")}
             required
             disabled={isPending}
-            className="h-12 rounded-xl border-orange-200 bg-orange-50/40 ps-11 text-base shadow-sm placeholder:text-stone-400 focus-visible:border-orange-500 focus-visible:ring-orange-500/25"
+            className="h-12 rounded-lg border-orange-200 bg-orange-50/40 ps-11 text-base shadow-sm placeholder:text-stone-400 focus-visible:border-orange-500 focus-visible:ring-orange-500/25"
           />
         </div>
       </div>
@@ -93,7 +93,7 @@ export function LoginForm() {
         type="submit"
         size="lg"
         disabled={isPending}
-        className="h-12 w-full rounded-xl bg-orange-700 text-base font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800"
+        className="h-12 w-full rounded-lg bg-orange-700 text-base font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800"
       >
         {isPending ? (
           <>

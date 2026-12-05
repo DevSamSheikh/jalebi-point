@@ -5,7 +5,7 @@ import { Store } from "lucide-react";
 
 import { LanguageToggle } from "@/components/language-toggle";
 import { useTranslation } from "@/components/language-provider";
-import { LogoutButton } from "@/components/logout-button";
+import { SyncStatusIndicator } from "@/components/sync-status-indicator";
 
 type AppHeaderProps = {
   shopName: string;
@@ -22,7 +22,7 @@ export function AppHeader({ shopName }: AppHeaderProps) {
           className="flex min-w-0 items-center gap-2.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 sm:gap-3"
           aria-label={shopName}
         >
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-orange-500 to-orange-600 text-white shadow-lg shadow-orange-600/20 sm:size-12">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-linear-to-br from-orange-500 to-orange-600 text-white shadow-lg shadow-orange-600/20 sm:size-12">
             <Store className="size-5 sm:size-6" aria-hidden="true" />
           </span>
           <span className="min-w-0">
@@ -36,8 +36,8 @@ export function AppHeader({ shopName }: AppHeaderProps) {
         </Link>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <SyncStatusIndicator />
           <LanguageToggle />
-          <LogoutButton />
         </div>
       </div>
     </header>

@@ -44,7 +44,7 @@ function SheetDialog({
         }`}
       />
       <div
-        className={`relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl transition duration-200 ease-out md:max-w-md md:rounded-3xl ${
+        className={`relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-xl bg-white shadow-2xl transition duration-200 ease-out md:max-w-md md:rounded-xl ${
           shown
             ? "translate-y-0 opacity-100 md:scale-100"
             : "translate-y-full opacity-0 md:translate-y-0 md:scale-95"

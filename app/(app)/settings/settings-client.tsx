@@ -1,21 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
   KeyRound,
   Languages,
   Loader2,
+  LogOut,
   Save,
   Store,
   Ticket,
 } from "lucide-react";
 
 import { LanguageToggle } from "@/components/language-toggle";
+import { LogoutButton } from "@/components/logout-button";
 import { translateServerMessage } from "@/lib/i18n/server-messages";
 import { useTranslation } from "@/components/language-provider";
+import { useOnlineStatus } from "@/components/offline-banner";
+import { db } from "@/lib/db/local-db";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatMoney } from "@/lib/orders/format";
@@ -55,8 +58,8 @@ function FeedbackBanner({ feedback }: { feedback: Feedback }) {
 }
 
 export function SettingsClient({ initialSettings }: SettingsClientProps) {
-  const router = useRouter();
   const { t } = useTranslation();
+  const isOnline = useOnlineStatus();
 
   const [shopForm, setShopForm] = useState(initialSettings);
   const [isSavingShop, setIsSavingShop] = useState(false);
@@ -81,6 +84,14 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
       return;
     }
 
+    if (!isOnline) {
+      setShopFeedback({
+        tone: "error",
+        text: t("sync.internetRequired"),
+      });
+      return;
+    }
+
     setIsSavingShop(true);
     setShopFeedback(null);
 
@@ -94,11 +105,14 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
         currencySymbol: result.settings.currency_symbol,
         tokenPrefix: result.settings.token_prefix,
       });
+
+      // The shell reads settings from the cache, so keep it current now.
+      void db.settings.put(result.settings).catch(() => {});
+
       setShopFeedback({
         tone: "success",
         text: translateServerMessage(result.message, t),
       });
-      router.refresh();
     } else {
       setShopFeedback({
         tone: "error",
@@ -111,6 +125,14 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
     event.preventDefault();
 
     if (isSavingPassword) {
+      return;
+    }
+
+    if (!isOnline) {
+      setPasswordFeedback({
+        tone: "error",
+        text: t("sync.internetRequired"),
+      });
       return;
     }
 
@@ -179,9 +201,9 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
 
       <div className="mt-6 space-y-4">
         {/* Shop details */}
-        <section className="rounded-2xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
+        <section className="rounded-xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
           <div className="flex items-center gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-orange-700">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-700">
               <Store className="size-5" aria-hidden="true" />
             </span>
             <div className="min-w-0">
@@ -213,7 +235,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
                 maxLength={60}
                 autoComplete="off"
                 disabled={isSavingShop}
-                className="h-12 rounded-xl border-orange-200 bg-orange-50/40 px-3.5 text-base"
+                className="h-12 rounded-lg border-orange-200 bg-orange-50/40 px-3.5 text-base"
               />
             </div>
 
@@ -239,7 +261,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
                   maxLength={5}
                   autoComplete="off"
                   disabled={isSavingShop}
-                  className="h-12 rounded-xl border-orange-200 bg-orange-50/40 px-3.5 text-base"
+                  className="h-12 rounded-lg border-orange-200 bg-orange-50/40 px-3.5 text-base"
                 />
                 <p className="mt-1.5 text-xs leading-5 text-stone-500">
                   {t("settings.currencyHint", {
@@ -268,7 +290,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
                   maxLength={6}
                   autoComplete="off"
                   disabled={isSavingShop}
-                  className="h-12 rounded-xl border-orange-200 bg-orange-50/40 px-3.5 text-base"
+                  className="h-12 rounded-lg border-orange-200 bg-orange-50/40 px-3.5 text-base"
                 />
                 <p className="mt-1.5 text-xs leading-5 text-stone-500">
                   {t("settings.tokenPrefixHint", { example: previewToken })}
@@ -296,7 +318,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
               <Button
                 type="submit"
                 disabled={isSavingShop}
-                className="h-12 w-full gap-2 rounded-xl bg-orange-700 px-5 text-sm font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:w-auto"
+                className="h-12 w-full gap-2 rounded-lg bg-orange-700 px-4 text-sm font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:w-auto"
               >
                 {isSavingShop ? (
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -312,9 +334,9 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
         </section>
 
         {/* Language */}
-        <section className="rounded-2xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
+        <section className="rounded-xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
           <div className="flex items-center gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-orange-700">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-700">
               <Languages className="size-5" aria-hidden="true" />
             </span>
             <div className="min-w-0">
@@ -333,9 +355,9 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
         </section>
 
         {/* Password */}
-        <section className="rounded-2xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
+        <section className="rounded-xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
           <div className="flex items-center gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-orange-700">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-700">
               <KeyRound className="size-5" aria-hidden="true" />
             </span>
             <div className="min-w-0">
@@ -366,7 +388,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
                 autoComplete="current-password"
                 required
                 disabled={isSavingPassword}
-                className="h-12 rounded-xl border-orange-200 bg-orange-50/40 px-3.5 text-base"
+                className="h-12 rounded-lg border-orange-200 bg-orange-50/40 px-3.5 text-base"
               />
             </div>
 
@@ -389,7 +411,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
                   required
                   minLength={8}
                   disabled={isSavingPassword}
-                  className="h-12 rounded-xl border-orange-200 bg-orange-50/40 px-3.5 text-base"
+                  className="h-12 rounded-lg border-orange-200 bg-orange-50/40 px-3.5 text-base"
                 />
               </div>
 
@@ -411,7 +433,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
                   required
                   minLength={8}
                   disabled={isSavingPassword}
-                  className="h-12 rounded-xl border-orange-200 bg-orange-50/40 px-3.5 text-base"
+                  className="h-12 rounded-lg border-orange-200 bg-orange-50/40 px-3.5 text-base"
                 />
               </div>
             </div>
@@ -424,7 +446,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
               <Button
                 type="submit"
                 disabled={isSavingPassword}
-                className="h-12 w-full gap-2 rounded-xl bg-orange-700 px-5 text-sm font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:w-auto"
+                className="h-12 w-full gap-2 rounded-lg bg-orange-700 px-4 text-sm font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:w-auto"
               >
                 {isSavingPassword ? (
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -437,6 +459,27 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
               </Button>
             </div>
           </form>
+        </section>
+
+        {/* Account */}
+        <section className="rounded-xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-700">
+              <LogOut className="size-5 rtl:-scale-x-100" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-stone-900 sm:text-lg">
+                {t("settings.account")}
+              </h2>
+              <p className="text-xs font-semibold text-stone-500 sm:text-sm">
+                {t("settings.accountHint")}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-5">
+            <LogoutButton />
+          </div>
         </section>
       </div>
 

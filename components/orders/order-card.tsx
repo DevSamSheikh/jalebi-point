@@ -43,14 +43,14 @@ export function OrderCard({
   const hiddenItemCount = items.length - visibleItems.length;
 
   return (
-    <article className="flex h-full flex-col rounded-3xl border border-stone-200 bg-white p-5 shadow-[0_20px_50px_-36px_rgba(124,45,18,0.4)]">
+    <article className="flex h-full flex-col rounded-xl border border-stone-200 bg-white p-4 shadow-[0_20px_50px_-36px_rgba(124,45,18,0.4)] sm:p-5">
       <button
         type="button"
         onClick={() => onOpenReceipt(order)}
         aria-label={t("order.viewReceipt", {
           token: formatTokenNumber(tokenPrefix, order.token_number),
         })}
-        className="group/order -m-2 flex flex-1 flex-col rounded-2xl p-2 text-start transition-colors hover:bg-orange-50/40 focus-visible:ring-2 focus-visible:ring-orange-500/40 focus-visible:outline-none"
+        className="group/order -m-2 flex flex-1 flex-col rounded-xl p-2 text-start transition-colors hover:bg-orange-50/40 focus-visible:ring-2 focus-visible:ring-orange-500/40 focus-visible:outline-none"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -126,7 +126,7 @@ export function OrderCard({
             type="button"
             onClick={() => onMarkServed(order)}
             disabled={actionsDisabled}
-            className="h-12 gap-2 rounded-xl bg-orange-600 px-4 text-sm font-bold text-white shadow-lg shadow-orange-600/20 hover:bg-orange-700"
+            className="h-12 gap-2 rounded-lg bg-orange-600 px-4 text-sm font-bold text-white shadow-lg shadow-orange-600/20 hover:bg-orange-700"
           >
             {isUpdating ? (
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -140,7 +140,7 @@ export function OrderCard({
             variant="outline"
             onClick={() => onCancel(order)}
             disabled={actionsDisabled}
-            className="h-12 gap-1.5 rounded-xl border-stone-200 bg-white px-3 text-sm font-bold text-red-600 hover:bg-red-50 hover:text-red-700"
+            className="h-12 gap-1.5 rounded-lg border-stone-200 bg-white px-3 text-sm font-bold text-red-600 hover:bg-red-50 hover:text-red-700"
           >
             <X className="size-4" aria-hidden="true" />
             {t("common.cancel")}

@@ -1,5 +1,5 @@
 /* Jalebi Point service worker: fast static assets and an offline fallback. */
-const CACHE_NAME = "jalebi-point-v1";
+const CACHE_NAME = "jalebi-point-v2";
 const OFFLINE_URL = "/offline.html";
 
 const PRECACHE_URLS = [
@@ -49,14 +49,27 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Pages stay network-first so signed-in data is never served from the cache.
+  // Pages stay network-first, with the last good copy as the offline shell.
+  // The data itself comes from IndexedDB, so a cached shell is safe.
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(() =>
-        caches
-          .match(OFFLINE_URL)
-          .then((cached) => cached ?? new Response("Offline", { status: 503 })),
-      ),
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches
+              .open(CACHE_NAME)
+              .then((cache) => cache.put(request, copy))
+              .catch(() => undefined);
+          }
+
+          return response;
+        })
+        .catch(async () =>
+          (await caches.match(request)) ??
+          (await caches.match(OFFLINE_URL)) ??
+          new Response("Offline", { status: 503 }),
+        ),
     );
     return;
   }

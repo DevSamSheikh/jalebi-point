@@ -4,39 +4,22 @@ import { revalidatePath } from "next/cache";
 
 import { karachiDateKey, roundMoney } from "@/lib/orders/format";
 import { createClient } from "@/lib/supabase/server";
-import type {
-  DailyClosing,
-  OrderItem,
-  PriceType,
-} from "@/lib/supabase/database.types";
+import type { OrderItem } from "@/lib/supabase/database.types";
 
-export type ClosingMetrics = {
-  totalSales: number;
-  totalOrders: number;
-  servedOrders: number;
-  pendingOrders: number;
-  cancelledOrders: number;
-  totalExpenses: number;
-  netProfit: number;
-};
+import {
+  buildClosingDay,
+  buildDayTotals,
+  type ClosingDay,
+} from "./compute";
 
-export type SoldItem = {
-  productName: string;
-  priceType: PriceType;
-  quantity: number;
-  revenue: number;
-};
-
-export type ClosingDay = {
-  dateKey: string;
-  metrics: ClosingMetrics;
-  items: SoldItem[];
-  closing: DailyClosing | null;
-  closingTableReady: boolean;
-};
+export type {
+  ClosingDay,
+  ClosingMetrics,
+  SoldItem,
+} from "./compute";
 
 export type SaveClosingResult =
-  | { ok: true; closing: DailyClosing }
+  | { ok: true; closing: Awaited<ReturnType<typeof saveClosingRow>> }
   | { ok: false; message: string };
 
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -52,9 +35,7 @@ function normalizeDateKey(value: string) {
 }
 
 /** Orders, items, and expenses for one Asia/Karachi business date. */
-async function getDayTotals(
-  dateKey: string,
-): Promise<{ metrics: ClosingMetrics; items: SoldItem[] }> {
+async function getDayTotals(dateKey: string) {
   const supabase = await createClient();
 
   const [ordersResult, expensesResult] = await Promise.all([
@@ -68,18 +49,17 @@ async function getDayTotals(
 
   const orders = ordersResult.data ?? [];
   const expenses = expensesResult.data ?? [];
-
-  // Cancelled orders do not count as sales, but they still count as orders.
-  const soldOrders = orders.filter((order) => order.status !== "cancelled");
-  const orderIds = soldOrders.map((order) => order.id);
+  const soldOrderIds = orders
+    .filter((order) => order.status !== "cancelled")
+    .map((order) => order.id);
 
   let itemRows: OrderItem[] = [];
 
-  if (orderIds.length > 0) {
+  if (soldOrderIds.length > 0) {
     const { data, error } = await supabase
       .from("order_items")
       .select("*")
-      .in("order_id", orderIds);
+      .in("order_id", soldOrderIds);
 
     if (error) {
       throw new Error("Could not load the items sold for this day.");
@@ -88,47 +68,7 @@ async function getDayTotals(
     itemRows = data ?? [];
   }
 
-  const products = new Map<string, SoldItem>();
-
-  for (const item of itemRows) {
-    const key = `${item.product_name}|${item.price_type}`;
-    const existing = products.get(key);
-
-    if (existing) {
-      existing.quantity += item.quantity;
-      existing.revenue = roundMoney(existing.revenue + item.line_total);
-    } else {
-      products.set(key, {
-        productName: item.product_name,
-        priceType: item.price_type,
-        quantity: item.quantity,
-        revenue: roundMoney(item.line_total),
-      });
-    }
-  }
-
-  const totalSales = roundMoney(
-    soldOrders.reduce((sum, order) => sum + order.total_amount, 0),
-  );
-  const totalExpenses = roundMoney(
-    expenses.reduce((sum, expense) => sum + expense.amount, 0),
-  );
-
-  return {
-    metrics: {
-      totalSales,
-      totalOrders: orders.length,
-      servedOrders: orders.filter((order) => order.status === "served").length,
-      pendingOrders: orders.filter((order) => order.status === "pending").length,
-      cancelledOrders: orders.filter((order) => order.status === "cancelled")
-        .length,
-      totalExpenses,
-      netProfit: roundMoney(totalSales - totalExpenses),
-    },
-    items: [...products.values()].sort(
-      (a, b) => b.revenue - a.revenue || a.productName.localeCompare(b.productName),
-    ),
-  };
+  return buildDayTotals(orders, itemRows, expenses);
 }
 
 /** Everything the Closing page needs for one date. */
@@ -153,17 +93,16 @@ export async function getClosingDay(
     throw new Error("Could not load the saved closing for this date.");
   }
 
-  return {
+  return buildClosingDay(
     dateKey,
-    metrics: totals.metrics,
-    items: totals.items,
-    closing: closingResult.data ?? null,
+    totals,
+    closingResult.data ?? null,
     closingTableReady,
-  };
+  );
 }
 
 /** Past closings, newest first. */
-export async function getClosingHistory(limit = 30): Promise<DailyClosing[]> {
+export async function getClosingHistory(limit = 30) {
   const supabase = await createClient();
 
   const { data, error } = await supabase
@@ -177,6 +116,29 @@ export async function getClosingHistory(limit = 30): Promise<DailyClosing[]> {
   }
 
   return data ?? [];
+}
+
+async function saveClosingRow(
+  values: Record<string, number | string>,
+  dateKey: string,
+) {
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("daily_closings")
+    .upsert(values as never, { onConflict: "closing_date" })
+    .select()
+    .single();
+
+  if (error || !data) {
+    throw Object.assign(new Error("Could not save the closing."), {
+      code: error?.code,
+    });
+  }
+
+  revalidatePath("/closing");
+
+  return { ...data, closing_date: dateKey };
 }
 
 /**
@@ -228,11 +190,8 @@ export async function saveDailyClosing(
   );
   const difference = roundMoney(roundedCounted - expectedCash);
 
-  const supabase = await createClient();
-
-  const { data, error } = await supabase
-    .from("daily_closings")
-    .upsert(
+  try {
+    const closing = await saveClosingRow(
       {
         closing_date: dateKey,
         total_sales: totals.metrics.totalSales,
@@ -247,21 +206,18 @@ export async function saveDailyClosing(
         difference,
         closed_at: new Date().toISOString(),
       },
-      { onConflict: "closing_date" },
-    )
-    .select()
-    .single();
+      dateKey,
+    );
 
-  if (error || !data) {
+    return { ok: true, closing };
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+
     return {
       ok: false,
-      message: isMissingTable(error?.code)
+      message: isMissingTable(code)
         ? "The daily_closings table does not exist yet. Run the Supabase migration, then try again."
         : "Could not save the closing. Please try again.",
     };
   }
-
-  revalidatePath("/closing");
-
-  return { ok: true, closing: data };
 }

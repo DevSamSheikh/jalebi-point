@@ -45,11 +45,12 @@ import {
 import { Input } from "@/components/ui/input";
 import type { TranslationKey } from "@/lib/i18n";
 import { translateServerMessage } from "@/lib/i18n/server-messages";
+import { saveDailyClosing, type ClosingDay } from "@/lib/closing/actions";
+import { syncNow } from "@/lib/db/sync";
 import {
   getClosingDay,
-  saveDailyClosing,
-  type ClosingDay,
-} from "@/lib/closing/actions";
+  getClosingHistory,
+} from "@/lib/closing/local";
 import {
   formatMoney,
   formatOrderDateTime,
@@ -62,6 +63,8 @@ import type { DailyClosing } from "@/lib/supabase/database.types";
 type ClosingClientProps = {
   initialDay: ClosingDay;
   initialHistory: DailyClosing[];
+  /** Changes when cached rows change, so the day totals refresh. */
+  dataVersion?: string;
 };
 
 const longDateFormatter = new Intl.DateTimeFormat("en-PK", {
@@ -120,6 +123,7 @@ function differenceLabel(
 export function ClosingClient({
   initialDay,
   initialHistory,
+  dataVersion,
 }: ClosingClientProps) {
   const { language, t } = useTranslation();
   const { currencySymbol, shopName } = useShopSettings();
@@ -154,6 +158,38 @@ export function ClosingClient({
 
     return () => window.clearTimeout(timer);
   }, [message]);
+
+  // New local rows arrive: refresh the totals without touching cash inputs.
+  useEffect(() => {
+    if (dataVersion === undefined) {
+      return;
+    }
+
+    let active = true;
+
+    void (async () => {
+      try {
+        const [nextDay, nextHistory] = await Promise.all([
+          getClosingDay(day.dateKey),
+          getClosingHistory(),
+        ]);
+
+        if (!active) {
+          return;
+        }
+
+        setDay(nextDay);
+        setHistory(nextHistory);
+      } catch {
+        // Keep the totals already on screen.
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+    // Re-read only when the cache or the selected date changes.
+  }, [dataVersion, day.dateKey]);
 
   const loadDate = useCallback(
     async (nextKey: string) => {
@@ -227,6 +263,7 @@ export function ClosingClient({
       return;
     }
 
+    void syncNow();
     setDay((prev) => ({ ...prev, closing: result.closing }));
     setHistory((prev) => [
       result.closing,
@@ -347,7 +384,7 @@ export function ClosingClient({
           aria-label={t("closing.previousDay")}
           onClick={() => loadDate(shiftDateKey(day.dateKey, -1))}
           disabled={isLoading}
-          className="size-12 shrink-0 rounded-2xl border-orange-100 bg-white text-stone-600 hover:bg-orange-50 hover:text-orange-700"
+          className="size-12 shrink-0 rounded-lg border-orange-100 bg-white text-stone-600 hover:bg-orange-50 hover:text-orange-700"
         >
           <ChevronLeft
             className="size-5 rtl:-scale-x-100"
@@ -371,7 +408,7 @@ export function ClosingClient({
             }}
             disabled={isLoading}
             aria-label={t("closing.dateAria")}
-            className="h-12 rounded-2xl border-orange-100 bg-white ps-10 text-base font-semibold"
+            className="h-12 rounded-lg border-orange-100 bg-white ps-10 text-base font-semibold"
           />
         </div>
 
@@ -382,7 +419,7 @@ export function ClosingClient({
           aria-label={t("closing.nextDay")}
           onClick={() => loadDate(shiftDateKey(day.dateKey, 1))}
           disabled={isLoading || day.dateKey >= todayKey}
-          className="size-12 shrink-0 rounded-2xl border-orange-100 bg-white text-stone-600 hover:bg-orange-50 hover:text-orange-700"
+          className="size-12 shrink-0 rounded-lg border-orange-100 bg-white text-stone-600 hover:bg-orange-50 hover:text-orange-700"
         >
           <ChevronRight
             className="size-5 rtl:-scale-x-100"
@@ -396,7 +433,7 @@ export function ClosingClient({
             variant="outline"
             onClick={() => loadDate(todayKey)}
             disabled={isLoading}
-            className="h-12 shrink-0 rounded-2xl border-orange-100 bg-white px-3 text-sm font-bold text-orange-700 hover:bg-orange-50"
+            className="h-12 shrink-0 rounded-lg border-orange-100 bg-white px-3 text-sm font-bold text-orange-700 hover:bg-orange-50"
           >
             {t("closing.today")}
           </Button>
@@ -474,13 +511,13 @@ export function ClosingClient({
           return (
             <div
               key={card.label}
-              className={`rounded-2xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-5 ${
+              className={`rounded-xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-5 ${
                 index === summaryCards.length - 1 ? "col-span-2 sm:col-span-1" : ""
               }`}
             >
               <div className="flex items-center gap-2">
                 <span
-                  className={`flex size-8 shrink-0 items-center justify-center rounded-xl sm:size-9 ${card.iconClass}`}
+                  className={`flex size-8 shrink-0 items-center justify-center rounded-lg sm:size-9 ${card.iconClass}`}
                 >
                   <Icon className="size-4" aria-hidden="true" />
                 </span>
@@ -502,9 +539,9 @@ export function ClosingClient({
       </div>
 
       {/* Items sold */}
-      <section className="mt-4 rounded-2xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
+      <section className="mt-4 rounded-xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
         <div className="flex items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-orange-700">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-700">
             <PackageOpen className="size-5" aria-hidden="true" />
           </span>
           <div className="min-w-0">
@@ -564,9 +601,9 @@ export function ClosingClient({
       </section>
 
       {/* Cash count */}
-      <section className="mt-4 rounded-2xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
+      <section className="mt-4 rounded-xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
         <div className="flex items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
             <Wallet className="size-5" aria-hidden="true" />
           </span>
           <div className="min-w-0">
@@ -600,7 +637,7 @@ export function ClosingClient({
                 value={openingCash}
                 onChange={(event) => setOpeningCash(event.target.value)}
                 placeholder="0"
-                className="h-12 rounded-xl border-orange-200 bg-orange-50/40 pl-11 text-base font-semibold"
+                className="h-12 rounded-lg border-orange-200 bg-orange-50/40 pl-11 text-base font-semibold"
               />
             </div>
           </div>
@@ -628,14 +665,14 @@ export function ClosingClient({
                   setCashError(null);
                 }}
                 placeholder="0"
-                className="h-12 rounded-xl border-orange-200 bg-orange-50/40 pl-11 text-base font-semibold"
+                className="h-12 rounded-lg border-orange-200 bg-orange-50/40 pl-11 text-base font-semibold"
               />
             </div>
           </div>
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-3">
-          <div className="rounded-2xl border border-orange-100 bg-orange-50/60 px-4 py-3.5">
+          <div className="rounded-xl border border-orange-100 bg-orange-50/60 px-4 py-3.5">
             <p className="text-[11px] font-bold tracking-wide text-stone-500 uppercase">
               {t("closing.expectedCash")}
             </p>
@@ -645,7 +682,7 @@ export function ClosingClient({
           </div>
 
           <div
-            className={`rounded-2xl border px-4 py-3.5 ${differenceTone}`}
+            className={`rounded-xl border px-4 py-3.5 ${differenceTone}`}
             role="status"
             aria-live="polite"
           >
@@ -673,7 +710,7 @@ export function ClosingClient({
             variant="outline"
             onClick={() => window.print()}
             disabled={isLoading}
-            className="h-12 w-full gap-2 rounded-xl border-orange-200 bg-white px-4 text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
+            className="h-12 w-full gap-2 rounded-lg border-orange-200 bg-white px-4 text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
           >
             <Printer className="size-4" aria-hidden="true" />
             {t("closing.printSummary")}
@@ -683,7 +720,7 @@ export function ClosingClient({
             type="button"
             onClick={requestClose}
             disabled={isLoading || isSaving}
-            className="h-12 w-full gap-2 rounded-xl bg-orange-700 px-5 text-sm font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:ms-auto sm:w-auto"
+            className="h-12 w-full gap-2 rounded-lg bg-orange-700 px-4 text-sm font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:ms-auto sm:w-auto"
           >
             <Lock className="size-4" aria-hidden="true" />
             {closing ? t("closing.update") : t("closing.closeDay")}
@@ -692,7 +729,7 @@ export function ClosingClient({
       </section>
 
       {/* Closing history */}
-      <section className="mt-4 rounded-2xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
+      <section className="mt-4 rounded-xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-base font-bold text-stone-900 sm:text-lg">
@@ -731,9 +768,9 @@ export function ClosingClient({
                   <button
                     type="button"
                     onClick={() => setDetail(record)}
-                    className="flex min-h-16 w-full items-center gap-3 rounded-xl px-1 py-2.5 text-start transition-colors hover:bg-orange-50 focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:outline-none"
+                    className="flex min-h-16 w-full items-center gap-3 rounded-lg px-1 py-2.5 text-start transition-colors hover:bg-orange-50 focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:outline-none"
                   >
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-orange-700">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-700">
                       <CalendarDays className="size-4" aria-hidden="true" />
                     </span>
 
@@ -803,7 +840,7 @@ export function ClosingClient({
             </AlertDialogDescription>
           </AlertDialogHeader>
 
-          <dl className="divide-y divide-orange-100 rounded-2xl border border-orange-100 bg-orange-50/40 px-4">
+          <dl className="divide-y divide-orange-100 rounded-xl border border-orange-100 bg-orange-50/40 px-4">
             {[
               {
                 label: t("closing.totalSales"),
@@ -878,7 +915,7 @@ export function ClosingClient({
           <AlertDialogFooter>
             <AlertDialogCancel
               disabled={isSaving}
-              className="h-11 w-full rounded-xl border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
+              className="h-11 w-full rounded-lg border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
             >
               {t("common.cancel")}
             </AlertDialogCancel>
@@ -888,7 +925,7 @@ export function ClosingClient({
                 event.preventDefault();
                 void handleConfirmClose();
               }}
-              className="h-11 w-full gap-2 rounded-xl text-sm font-bold sm:w-auto"
+              className="h-11 w-full gap-2 rounded-lg text-sm font-bold sm:w-auto"
             >
               {isSaving ? (
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -935,7 +972,7 @@ export function ClosingClient({
                 {t("closing.dayClosed")}
               </span>
 
-              <dl className="divide-y divide-orange-100 rounded-2xl border border-orange-100 bg-orange-50/40 px-4">
+              <dl className="divide-y divide-orange-100 rounded-xl border border-orange-100 bg-orange-50/40 px-4">
                 {[
                   {
                     label: t("closing.totalSales"),
@@ -1002,7 +1039,7 @@ export function ClosingClient({
               type="button"
               variant="outline"
               onClick={() => setDetail(null)}
-              className="h-11 w-full rounded-xl border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
+              className="h-11 w-full rounded-lg border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
             >
               {t("common.close")}
             </Button>

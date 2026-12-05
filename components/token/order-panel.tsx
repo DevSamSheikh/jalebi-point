@@ -1,6 +1,15 @@
 "use client";
 
-import { AlertCircle, Loader2, Minus, Plus, ShoppingBag, Ticket, Trash2 } from "lucide-react";
+import {
+  AlertCircle,
+  Loader2,
+  Minus,
+  Plus,
+  ShoppingBag,
+  Ticket,
+  Trash2,
+  UtensilsCrossed,
+} from "lucide-react";
 
 import { useTranslation } from "@/components/language-provider";
 import { useShopSettings } from "@/components/shop-settings-provider";
@@ -15,6 +24,8 @@ import {
   type TokenLine,
 } from "./cart-utils";
 
+export type OrderType = "dine-in" | "takeaway";
+
 type Props = {
   items: TokenLine[];
   total: number;
@@ -22,6 +33,8 @@ type Props = {
   error?: string | null;
   offline?: boolean;
   inSheet?: boolean; // leaves room for the sheet's close button
+  orderType: OrderType;
+  onOrderTypeChange: (orderType: OrderType) => void;
   onStep: (id: TokenLine["id"], dir: 1 | -1) => void;
   onEdit: (id: TokenLine["id"]) => void;
   onClear: () => void;
@@ -35,6 +48,8 @@ export function OrderPanel({
   error,
   offline,
   inSheet,
+  orderType,
+  onOrderTypeChange,
   onStep,
   onEdit,
   onClear,
@@ -66,11 +81,46 @@ export function OrderPanel({
         {!empty && (
           <button
             onClick={onClear}
-            className="min-h-11 shrink-0 rounded-full px-3 text-sm font-semibold text-red-600 hover:bg-red-50"
+            className="min-h-11 shrink-0 rounded-lg px-3 text-sm font-semibold text-red-600 hover:bg-red-50"
           >
             {t("order.clear")}
           </button>
         )}
+      </div>
+
+      <div className="shrink-0 px-5 pb-2">
+        <div
+          role="group"
+          aria-label={t("order.orderType")}
+          className="grid grid-cols-2 gap-1 rounded-lg border border-orange-100 bg-orange-50/60 p-1"
+        >
+          <button
+            type="button"
+            aria-pressed={orderType === "dine-in"}
+            onClick={() => onOrderTypeChange("dine-in")}
+            className={`flex min-h-11 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-bold transition-colors ${
+              orderType === "dine-in"
+                ? "bg-white text-orange-700 shadow-sm"
+                : "text-stone-500 hover:text-orange-700"
+            }`}
+          >
+            <UtensilsCrossed className="size-4" aria-hidden="true" />
+            {t("order.dineIn")}
+          </button>
+          <button
+            type="button"
+            aria-pressed={orderType === "takeaway"}
+            onClick={() => onOrderTypeChange("takeaway")}
+            className={`flex min-h-11 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-bold transition-colors ${
+              orderType === "takeaway"
+                ? "bg-white text-orange-700 shadow-sm"
+                : "text-stone-500 hover:text-orange-700"
+            }`}
+          >
+            <ShoppingBag className="size-4" aria-hidden="true" />
+            {t("order.takeaway")}
+          </button>
+        </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5">
@@ -163,7 +213,7 @@ export function OrderPanel({
         <button
           onClick={onGenerate}
           disabled={empty || busy || offline}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-orange-600 px-4 font-semibold text-white shadow-lg shadow-orange-600/20 transition hover:bg-orange-700 disabled:bg-stone-200 disabled:text-stone-400 disabled:shadow-none"
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-orange-600 px-4 font-semibold text-white shadow-lg shadow-orange-600/20 transition hover:bg-orange-700 disabled:bg-stone-200 disabled:text-stone-400 disabled:shadow-none"
         >
           {busy ? (
             <>

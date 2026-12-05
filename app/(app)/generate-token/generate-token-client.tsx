@@ -15,7 +15,10 @@ import {
 import { useTranslation } from "@/components/language-provider";
 import { useOnlineStatus } from "@/components/offline-banner";
 import { useShopSettings } from "@/components/shop-settings-provider";
-import { OrderPanel } from "@/components/token/order-panel";
+import {
+  OrderPanel,
+  type OrderType,
+} from "@/components/token/order-panel";
 import { QuantityPicker } from "@/components/token/quantity-picker";
 import { Sheet } from "@/components/token/sheet";
 import {
@@ -35,6 +38,7 @@ import {
   roundMoney,
 } from "@/lib/orders/format";
 import type { CompletedOrder } from "@/lib/orders/types";
+import { syncNow } from "@/lib/db/sync";
 import { translateServerMessage } from "@/lib/i18n/server-messages";
 import { productDisplayName } from "@/lib/products/format";
 import { playTokenChime, primeTokenSound } from "@/lib/sound";
@@ -64,7 +68,7 @@ function ProductCard({
   return (
     <button
       onClick={onOpen}
-      className={`relative flex min-h-36 flex-col justify-between rounded-3xl border p-4 text-start transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 active:scale-[0.98] ${
+      className={`relative flex min-h-36 flex-col justify-between rounded-xl border p-4 text-start transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 active:scale-[0.98] ${
         active
           ? "border-orange-500 bg-orange-50 ring-1 ring-orange-500"
           : "border-orange-100 bg-white hover:border-orange-300"
@@ -103,6 +107,7 @@ export function GenerateTokenClient({
   const [lines, setLines] = useState<TokenLine[]>([]);
   const [pickerId, setPickerId] = useState<{ product: Product; lineId: string | null } | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const [orderType, setOrderType] = useState<OrderType>("takeaway");
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [completedOrder, setCompletedOrder] = useState<CompletedOrder | null>(null);
@@ -222,6 +227,7 @@ export function GenerateTokenClient({
     setIsSaving(false);
 
     if (result.ok) {
+      void syncNow();
       setCompletedOrder({
         tokenNumber: result.order.token_number,
         createdAt: result.order.created_at,
@@ -272,8 +278,8 @@ export function GenerateTokenClient({
   if (loadError) {
     return (
       <article className="mx-auto w-full max-w-7xl">
-        <div className="rounded-2xl border border-red-200 bg-red-50 px-5 py-8 text-center sm:px-8">
-          <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-red-100 text-red-700">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-5 py-8 text-center sm:px-8">
+          <span className="mx-auto flex size-12 items-center justify-center rounded-lg bg-red-100 text-red-700">
             <AlertCircle className="size-6" aria-hidden="true" />
           </span>
           <h2 className="mt-4 text-lg font-bold text-stone-900">
@@ -286,7 +292,7 @@ export function GenerateTokenClient({
             type="button"
             variant="outline"
             onClick={() => window.location.reload()}
-            className="mt-5 h-11 gap-2 rounded-xl border-red-200 bg-white text-sm font-bold text-red-700 hover:bg-red-50"
+            className="mt-5 h-11 gap-2 rounded-lg border-red-200 bg-white text-sm font-bold text-red-700 hover:bg-red-50"
           >
             <RefreshCw className="size-4" aria-hidden="true" />
             {t("token.tryAgain")}
@@ -300,9 +306,9 @@ export function GenerateTokenClient({
     return (
       <>
         <article className="mx-auto w-full max-w-md">
-          <div className="rounded-3xl border-2 border-orange-200 bg-white p-6 shadow-[0_24px_60px_-34px_rgba(124,45,18,0.38)] sm:p-8">
+          <div className="rounded-xl border-2 border-orange-200 bg-white p-6 shadow-[0_24px_60px_-34px_rgba(124,45,18,0.38)] sm:p-8">
             <header className="text-center">
-              <span className="inline-flex size-16 items-center justify-center rounded-2xl bg-orange-100 text-orange-700 ring-1 ring-orange-200">
+              <span className="inline-flex size-16 items-center justify-center rounded-xl bg-orange-100 text-orange-700 ring-1 ring-orange-200">
                 <Receipt className="size-8" aria-hidden="true" />
               </span>
               <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-stone-900">
@@ -354,7 +360,7 @@ export function GenerateTokenClient({
               <Button
                 type="button"
                 onClick={handlePrint}
-                className="h-12 flex-1 gap-2 rounded-xl border-2 border-orange-200 bg-white px-5 text-base font-bold text-orange-700 hover:bg-orange-50"
+                className="h-12 flex-1 gap-2 rounded-lg border-2 border-orange-200 bg-white px-4 text-base font-bold text-orange-700 hover:bg-orange-50"
               >
                 <Printer className="size-5" aria-hidden="true" />
                 {t("token.printAgain")}
@@ -362,7 +368,7 @@ export function GenerateTokenClient({
               <Button
                 type="button"
                 onClick={handleNewOrder}
-                className="h-12 flex-1 gap-2 rounded-xl bg-orange-700 px-5 text-base font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800"
+                className="h-12 flex-1 gap-2 rounded-lg bg-orange-700 px-4 text-base font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800"
               >
                 <Plus className="size-5" aria-hidden="true" />
                 {t("token.newOrder")}
@@ -541,6 +547,8 @@ export function GenerateTokenClient({
       error={saveError}
       offline={!isOnline}
       inSheet={inSheet}
+      orderType={orderType}
+      onOrderTypeChange={setOrderType}
       onStep={step}
       onEdit={(lineId) => {
         const line = lines.find((l) => l.id === lineId);
@@ -570,8 +578,8 @@ export function GenerateTokenClient({
           <p className="mt-2 text-stone-500">{t("token.subtitle")}</p>
 
           {activeProducts.length === 0 ? (
-            <div className="mt-6 rounded-2xl border-2 border-dashed border-orange-200 bg-white/70 px-6 py-14 text-center">
-              <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-orange-100 text-orange-700 ring-1 ring-orange-200">
+            <div className="mt-6 rounded-xl border-2 border-dashed border-orange-200 bg-white/70 px-6 py-14 text-center">
+              <span className="mx-auto flex size-14 items-center justify-center rounded-xl bg-orange-100 text-orange-700 ring-1 ring-orange-200">
                 <PackageOpen className="size-7" aria-hidden="true" />
               </span>
               <h2 className="mt-5 text-xl font-extrabold tracking-tight text-stone-900">
@@ -596,7 +604,7 @@ export function GenerateTokenClient({
         </section>
 
         {/* desktop: order stays visible beside the products */}
-        <aside className="sticky top-24 mt-8 hidden max-h-[calc(100dvh-9rem)] flex-col overflow-hidden rounded-3xl border border-orange-100 bg-white shadow-sm lg:flex">
+        <aside className="sticky top-24 mt-8 hidden max-h-[calc(100dvh-9rem)] flex-col overflow-hidden rounded-xl border border-orange-100 bg-white shadow-sm lg:flex">
           {panel(false)}
         </aside>
       </div>
@@ -676,7 +684,7 @@ export function GenerateTokenClient({
         <div className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 px-4 sm:bottom-28 lg:hidden">
           <button
             onClick={() => setCartOpen(true)}
-            className="flex h-14 w-full items-center justify-between rounded-2xl bg-orange-600 px-5 text-white shadow-lg shadow-orange-600/25 transition active:scale-[0.99]"
+            className="flex h-14 w-full items-center justify-between rounded-xl bg-orange-600 px-5 text-white shadow-lg shadow-orange-600/25 transition active:scale-[0.99]"
           >
             <span className="min-w-0 text-start leading-tight">
               <span className="block text-[11px] text-orange-100">

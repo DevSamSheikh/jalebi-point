@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { useTranslation } from "@/components/language-provider";
+import { useOnlineStatus } from "@/components/offline-banner";
 import { useShopSettings } from "@/components/shop-settings-provider";
 import { Button } from "@/components/ui/button";
 import {
@@ -49,6 +50,7 @@ export function ProductFormDialog({
   );
   const { t } = useTranslation();
   const { currencySymbol } = useShopSettings();
+  const isOnline = useOnlineStatus();
   const isEditing = Boolean(product);
 
   useEffect(() => {
@@ -86,7 +88,23 @@ export function ProductFormDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form action={formAction} className="space-y-5">
+        <form
+          action={formAction}
+          onSubmit={(event) => {
+            if (!isOnline) {
+              event.preventDefault();
+            }
+          }}
+          className="space-y-5"
+        >
+          {isOnline ? null : (
+            <p
+              role="alert"
+              className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm leading-6 font-semibold text-amber-900"
+            >
+              {t("sync.internetRequired")}
+            </p>
+          )}
           {product ? (
             <input type="hidden" name="id" value={product.id} />
           ) : null}
@@ -108,7 +126,7 @@ export function ProductFormDialog({
               maxLength={100}
               autoComplete="off"
               disabled={isPending}
-              className="h-12 rounded-xl border-orange-200 bg-orange-50/40 px-3.5 text-base shadow-sm placeholder:text-stone-400 focus-visible:border-orange-500 focus-visible:ring-orange-500/25"
+              className="h-12 rounded-lg border-orange-200 bg-orange-50/40 px-3.5 text-base shadow-sm placeholder:text-stone-400 focus-visible:border-orange-500 focus-visible:ring-orange-500/25"
             />
           </div>
 
@@ -130,7 +148,7 @@ export function ProductFormDialog({
               maxLength={100}
               autoComplete="off"
               disabled={isPending}
-              className="h-12 rounded-xl border-orange-200 bg-orange-50/40 px-3.5 text-base shadow-sm placeholder:text-stone-400 focus-visible:border-orange-500 focus-visible:ring-orange-500/25"
+              className="h-12 rounded-lg border-orange-200 bg-orange-50/40 px-3.5 text-base shadow-sm placeholder:text-stone-400 focus-visible:border-orange-500 focus-visible:ring-orange-500/25"
             />
             <p className="text-xs leading-5 text-stone-500">
               {t("productForm.nameUrHint")}
@@ -159,7 +177,7 @@ export function ProductFormDialog({
                 placeholder="1200"
                 required
                 disabled={isPending}
-                className="h-12 rounded-xl border-orange-200 bg-orange-50/40 ps-10 pe-3.5 text-base shadow-sm placeholder:text-stone-400 focus-visible:border-orange-500 focus-visible:ring-orange-500/25"
+                className="h-12 rounded-lg border-orange-200 bg-orange-50/40 ps-10 pe-3.5 text-base shadow-sm placeholder:text-stone-400 focus-visible:border-orange-500 focus-visible:ring-orange-500/25"
               />
             </div>
             <p className="text-xs leading-5 text-stone-500">
@@ -172,7 +190,7 @@ export function ProductFormDialog({
               {t("productForm.priceType")}
             </legend>
             <div className="grid grid-cols-2 gap-3">
-              <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-orange-200 bg-orange-50/40 px-3 text-sm font-bold text-stone-700 transition-colors hover:bg-orange-50 focus-within:ring-2 focus-within:ring-orange-500/30 has-[:checked]:border-orange-500 has-[:checked]:bg-orange-100 has-[:checked]:text-orange-800">
+              <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg border border-orange-200 bg-orange-50/40 px-3 text-sm font-bold text-stone-700 transition-colors hover:bg-orange-50 focus-within:ring-2 focus-within:ring-orange-500/30 has-[:checked]:border-orange-500 has-[:checked]:bg-orange-100 has-[:checked]:text-orange-800">
                 <input
                   type="radio"
                   name="price_type"
@@ -186,7 +204,7 @@ export function ProductFormDialog({
                 {t("quantity.perKg")}
               </label>
 
-              <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-orange-200 bg-orange-50/40 px-3 text-sm font-bold text-stone-700 transition-colors hover:bg-orange-50 focus-within:ring-2 focus-within:ring-orange-500/30 has-[:checked]:border-orange-500 has-[:checked]:bg-orange-100 has-[:checked]:text-orange-800">
+              <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg border border-orange-200 bg-orange-50/40 px-3 text-sm font-bold text-stone-700 transition-colors hover:bg-orange-50 focus-within:ring-2 focus-within:ring-orange-500/30 has-[:checked]:border-orange-500 has-[:checked]:bg-orange-100 has-[:checked]:text-orange-800">
                 <input
                   type="radio"
                   name="price_type"
@@ -222,14 +240,14 @@ export function ProductFormDialog({
               variant="outline"
               onClick={onClose}
               disabled={isPending}
-              className="h-11 w-full rounded-xl border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
+              className="h-11 w-full rounded-lg border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
             >
               {t("common.cancel")}
             </Button>
             <Button
               type="submit"
               disabled={isPending}
-              className="h-11 w-full rounded-xl bg-orange-700 text-sm font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:w-auto"
+              className="h-11 w-full rounded-lg bg-orange-700 text-sm font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:w-auto"
             >
               {isPending ? (
                 <Loader2 className="size-5 animate-spin" aria-hidden="true" />

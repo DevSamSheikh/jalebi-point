@@ -39,7 +39,7 @@ function LogoutSubmitButton({ variant = "default" }: LogoutButtonProps) {
       type="submit"
       variant="outline"
       disabled={pending}
-      className="h-11 shrink-0 gap-2 rounded-xl border-orange-200 bg-white px-3 text-sm font-semibold text-stone-700 shadow-sm hover:bg-orange-50 hover:text-orange-700 sm:h-12 sm:px-4 sm:text-base"
+      className="h-11 shrink-0 gap-2 rounded-lg border-orange-200 bg-white px-3 text-sm font-semibold text-stone-700 shadow-sm hover:bg-orange-50 hover:text-orange-700 sm:h-12 sm:px-4 sm:text-base"
     >
       {pending ? (
         <Loader2 className="size-4 animate-spin sm:size-5" aria-hidden="true" />

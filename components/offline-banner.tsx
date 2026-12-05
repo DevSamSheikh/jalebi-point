@@ -33,7 +33,7 @@ export function OfflineBanner() {
     <div
       role="status"
       aria-live="assertive"
-      className="mb-4 flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 font-semibold text-red-800 shadow-[0_16px_40px_-32px_rgba(127,29,29,0.45)]"
+      className="mb-4 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 font-semibold text-red-800 shadow-[0_16px_40px_-32px_rgba(127,29,29,0.45)]"
     >
       <WifiOff className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
       <span>

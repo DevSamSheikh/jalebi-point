@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 import { LanguageToggle } from "@/components/language-toggle";
 import { useTranslation } from "@/components/language-provider";
-import { LogoutButton } from "@/components/logout-button";
+import { SyncStatusIndicator } from "@/components/sync-status-indicator";
 import { cn } from "@/lib/utils";
 import { navigationItems } from "@/lib/navigation";
 
@@ -26,7 +26,7 @@ export function ResponsiveNav({ shopName }: ResponsiveNavProps) {
       >
         <div className="flex h-full items-center justify-between gap-2 px-4 xl:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-orange-500 to-orange-600 text-white shadow-lg shadow-orange-600/20">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-linear-to-br from-orange-500 to-orange-600 text-white shadow-lg shadow-orange-600/20">
               <svg
                 className="size-5"
                 fill="none"
@@ -81,6 +81,7 @@ export function ResponsiveNav({ shopName }: ResponsiveNavProps) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            <SyncStatusIndicator />
             <LanguageToggle />
 
             <div className="flex items-center gap-2 rounded-xl bg-orange-50 px-2.5 py-2.5 xl:gap-3 xl:px-3">
@@ -107,7 +108,6 @@ export function ResponsiveNav({ shopName }: ResponsiveNavProps) {
                   {t("header.adminAccount")}
                 </p>
               </div>
-              <LogoutButton variant="compact" />
             </div>
           </div>
         </div>
@@ -116,7 +116,7 @@ export function ResponsiveNav({ shopName }: ResponsiveNavProps) {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Main navigation"
-        className="lg:hidden fixed inset-x-0 bottom-0 z-50 border-t border-orange-100 bg-white/95 shadow-[0_-12px_32px_-24px_rgba(124,45,18,0.45)] backdrop-blur-md sm:inset-x-0 sm:bottom-5 sm:mx-auto sm:w-[min(680px,calc(100%-3rem))] sm:rounded-2xl sm:border sm:shadow-[0_18px_50px_-20px_rgba(124,45,18,0.45)]"
+        className="lg:hidden fixed inset-x-0 bottom-0 z-50 border-t border-orange-100 bg-white/95 shadow-[0_-12px_32px_-24px_rgba(124,45,18,0.45)] backdrop-blur-md sm:inset-x-0 sm:bottom-5 sm:mx-auto sm:w-[min(680px,calc(100%-3rem))] sm:rounded-xl sm:border sm:shadow-[0_18px_50px_-20px_rgba(124,45,18,0.45)]"
       >
         <div className="mx-auto grid w-full grid-cols-6 gap-0.5 px-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 sm:px-3 sm:pb-2">
           {navigationItems.map((item) => {
@@ -130,7 +130,7 @@ export function ResponsiveNav({ shopName }: ResponsiveNavProps) {
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "group flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2",
+                  "group flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2",
                   isActive
                     ? "bg-orange-50 text-orange-700"
                     : "text-stone-500 hover:bg-orange-50/70 hover:text-orange-700",

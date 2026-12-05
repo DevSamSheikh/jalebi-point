@@ -16,7 +16,7 @@ const WEIGHTS = [0.25, 0.5, 1, 2];
 type Mode = "rupees" | "kg";
 
 const chip = (active: boolean) =>
-  `h-12 rounded-2xl border text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${
+  `h-12 rounded-lg border text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${
     active
       ? "border-orange-500 bg-orange-50 text-orange-700"
       : "border-orange-200 bg-white text-stone-800 hover:bg-orange-50"
@@ -187,12 +187,12 @@ export function QuantityPicker({
               <h3 className="mb-2 text-sm font-semibold text-stone-700">
                 {t("quantity.customAmount")}
               </h3>
-              <div className="grid grid-cols-2 rounded-2xl bg-orange-50 p-1">
+              <div className="grid grid-cols-2 rounded-lg bg-orange-50 p-1">
                 {(["rupees", "kg"] as Mode[]).map((m) => (
                   <button
                     key={m}
                     onClick={() => switchMode(m)}
-                    className={`h-10 rounded-xl text-sm font-semibold capitalize transition ${
+                    className={`h-10 rounded-md text-sm font-semibold capitalize transition ${
                       mode === m ? "bg-white text-orange-700 shadow-sm" : "text-stone-600"
                     }`}
                   >
@@ -200,7 +200,7 @@ export function QuantityPicker({
                   </button>
                 ))}
               </div>
-              <div className="mt-2 flex h-12 items-center gap-2 rounded-2xl border border-orange-200 bg-orange-50/40 px-4 focus-within:ring-2 focus-within:ring-orange-500">
+              <div className="mt-2 flex h-12 items-center gap-2 rounded-lg border border-orange-200 bg-orange-50/40 px-4 focus-within:ring-2 focus-within:ring-orange-500">
                 {mode === "rupees" && (
                   <span className="text-sm font-semibold text-stone-500">
                     {currencySymbol}
@@ -246,7 +246,7 @@ export function QuantityPicker({
               <h3 className="mb-2 text-sm font-semibold text-stone-700">
                 {t("quantity.customQuantity")}
               </h3>
-              <div className="flex h-12 items-center gap-2 rounded-2xl border border-orange-200 bg-orange-50/40 px-4 focus-within:ring-2 focus-within:ring-orange-500">
+              <div className="flex h-12 items-center gap-2 rounded-lg border border-orange-200 bg-orange-50/40 px-4 focus-within:ring-2 focus-within:ring-orange-500">
                 <input
                   value={custom}
                   onChange={(e) => typeCustom(e.target.value)}
@@ -270,7 +270,7 @@ export function QuantityPicker({
         )}
       </div>
 
-      <div className="shrink-0 border-t border-orange-100 bg-orange-50/50 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:rounded-b-3xl">
+      <div className="shrink-0 border-t border-orange-100 bg-orange-50/50 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:rounded-b-xl">
         <p className="mb-3 flex items-baseline justify-between text-sm text-stone-600">
           <span>
             {isKg
@@ -304,21 +304,21 @@ export function QuantityPicker({
               aria-label={t("quantity.remove", {
                 name: productDisplayName(product, language),
               })}
-              className="grid size-12 shrink-0 place-items-center rounded-2xl border border-red-200 bg-white text-red-600 hover:bg-red-50"
+              className="grid size-12 shrink-0 place-items-center rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50"
             >
               <Trash2 className="size-5" />
             </button>
           )}
           <button
             onClick={onClose}
-            className="h-12 rounded-2xl border border-orange-200 bg-white px-5 font-semibold text-stone-700 hover:bg-orange-50"
+            className="h-12 rounded-lg border border-orange-200 bg-white px-4 font-semibold text-stone-700 hover:bg-orange-50"
           >
             {t("common.cancel")}
           </button>
           <button
             onClick={submit}
             disabled={!canSubmit}
-            className="h-12 flex-1 rounded-2xl bg-orange-600 font-semibold text-white transition hover:bg-orange-700 disabled:bg-orange-200"
+            className="h-12 flex-1 rounded-lg bg-orange-600 font-semibold text-white transition hover:bg-orange-700 disabled:bg-orange-200"
           >
             {editing ? t("quantity.updateOrder") : t("quantity.addToOrder")}
           </button>

@@ -1,15 +1,11 @@
 import type { Metadata } from "next";
 
-import { RevenueClient } from "@/app/(app)/revenue/revenue-client";
-import { getRevenueData } from "@/lib/revenue/actions";
+import { RevenueScreen } from "@/app/(app)/revenue/revenue-screen";
 
 export const metadata: Metadata = {
   title: "Revenue",
 };
 
-
-export default async function RevenuePage() {
-  const initialData = await getRevenueData("today");
-
-  return <RevenueClient initialPeriod="today" initialData={initialData} />;
+export default function RevenuePage() {
+  return <RevenueScreen />;
 }

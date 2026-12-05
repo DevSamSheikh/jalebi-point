@@ -34,6 +34,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { TranslationKey } from "@/lib/i18n";
+import { syncNow } from "@/lib/db/sync";
 import { translateServerMessage } from "@/lib/i18n/server-messages";
 import { setOrderStatus } from "@/lib/orders/actions";
 import {
@@ -162,6 +163,7 @@ export function OrdersClient({
     setUpdatingId(null);
 
     if (result.ok) {
+      void syncNow();
       setSuccessMessage(result.message);
     } else {
       setActionError(result.message);
@@ -181,6 +183,7 @@ export function OrdersClient({
     setIsCancelling(false);
 
     if (result.ok) {
+      void syncNow();
       setCancelTarget(null);
       setActionError(null);
       setSuccessMessage(result.message);
@@ -192,8 +195,8 @@ export function OrdersClient({
   if (loadError) {
     return (
       <article className="mx-auto w-full max-w-7xl">
-        <div className="rounded-2xl border border-red-200 bg-red-50 px-5 py-8 text-center sm:px-8">
-          <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-red-100 text-red-700">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-5 py-8 text-center sm:px-8">
+          <span className="mx-auto flex size-12 items-center justify-center rounded-lg bg-red-100 text-red-700">
             <AlertCircle className="size-6" aria-hidden="true" />
           </span>
           <h2 className="mt-4 text-lg font-bold text-stone-900">
@@ -206,7 +209,7 @@ export function OrdersClient({
             type="button"
             variant="outline"
             onClick={() => window.location.reload()}
-            className="mt-5 h-11 gap-2 rounded-xl border-red-200 bg-white text-sm font-bold text-red-700 hover:bg-red-50"
+            className="mt-5 h-11 gap-2 rounded-lg border-red-200 bg-white text-sm font-bold text-red-700 hover:bg-red-50"
           >
             <RefreshCw className="size-4" aria-hidden="true" />
             {t("products.tryAgain")}
@@ -232,8 +235,8 @@ export function OrdersClient({
           </p>
         </header>
 
-        <div className="rounded-2xl border-2 border-dashed border-orange-200 bg-white/70 px-6 py-14 text-center">
-          <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-orange-100 text-orange-700 ring-1 ring-orange-200">
+        <div className="rounded-xl border-2 border-dashed border-orange-200 bg-white/70 px-4 py-10 text-center">
+          <span className="mx-auto flex size-14 items-center justify-center rounded-xl bg-orange-100 text-orange-700 ring-1 ring-orange-200">
             <PackageOpen className="size-7" aria-hidden="true" />
           </span>
           <h2 className="mt-5 text-xl font-extrabold tracking-tight text-stone-900">
@@ -250,13 +253,13 @@ export function OrdersClient({
   if (selectedOrder && selectedItems.length > 0) {
     return (
       <article className="mx-auto w-full max-w-md">
-        <div className="rounded-3xl border-2 border-stone-200 bg-white p-6 shadow-[0_24px_60px_-34px_rgba(0,0,0,0.15)] sm:p-8">
+        <div className="rounded-xl border-2 border-stone-200 bg-white p-4 shadow-[0_24px_60px_-34px_rgba(0,0,0,0.15)] sm:p-6">
           <header className="mb-6">
             <Button
               type="button"
               variant="ghost"
               onClick={handleCloseDetail}
-              className="mb-4 h-11 gap-1.5 rounded-xl px-2 text-sm font-bold text-stone-500 hover:text-stone-900"
+              className="mb-4 h-11 gap-1.5 rounded-lg px-2 text-sm font-bold text-stone-500 hover:text-stone-900"
             >
               <ChevronLeft
                 className="size-4 rtl:-scale-x-100"
@@ -394,14 +397,14 @@ export function OrdersClient({
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t("orders.searchPlaceholder")}
             aria-label={t("orders.searchAria")}
-            className="h-11 rounded-2xl border-stone-200 bg-white pe-10 ps-10 text-sm shadow-sm placeholder:text-stone-400 focus-visible:border-orange-400 focus-visible:ring-orange-500/20"
+            className="h-11 rounded-lg border-stone-200 bg-white pe-10 ps-10 text-sm shadow-sm placeholder:text-stone-400 focus-visible:border-orange-400 focus-visible:ring-orange-500/20"
           />
           {query ? (
             <button
               type="button"
               onClick={() => setQuery("")}
               aria-label={t("orders.clearSearch")}
-              className="absolute top-1/2 end-0.5 flex size-10 -translate-y-1/2 items-center justify-center rounded-xl text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+              className="absolute top-1/2 end-0.5 flex size-10 -translate-y-1/2 items-center justify-center rounded-lg text-stone-400 hover:bg-stone-100 hover:text-stone-700"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
@@ -422,7 +425,7 @@ export function OrdersClient({
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => setFilter(id)}
-                className={`h-11 shrink-0 rounded-full border px-3.5 text-[13px] font-bold transition-colors ${
+                className={`h-11 shrink-0 rounded-lg border px-3 text-[13px] font-bold transition-colors ${
                   isActive
                     ? "border-orange-600 bg-orange-600 text-white shadow-lg shadow-orange-600/20"
                     : "border-stone-200 bg-white text-stone-600 hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700"
@@ -460,8 +463,8 @@ export function OrdersClient({
         ))}
 
         {visibleOrders.length === 0 ? (
-          <div className="rounded-2xl border-2 border-dashed border-stone-200 bg-white/70 px-6 py-12 text-center sm:col-span-2 xl:col-span-3">
-            <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-orange-50 text-orange-600">
+          <div className="rounded-xl border-2 border-dashed border-stone-200 bg-white/70 px-4 py-10 text-center sm:col-span-2 xl:col-span-3">
+            <span className="mx-auto flex size-12 items-center justify-center rounded-lg bg-orange-50 text-orange-600">
               <Search className="size-6" aria-hidden="true" />
             </span>
             <h2 className="mt-4 text-lg font-bold text-stone-900">
@@ -475,7 +478,7 @@ export function OrdersClient({
                 type="button"
                 variant="outline"
                 onClick={() => setQuery("")}
-                className="mt-5 h-11 gap-2 rounded-xl border-orange-200 bg-white text-sm font-bold text-orange-700 hover:bg-orange-50"
+                className="mt-5 h-11 gap-2 rounded-lg border-orange-200 bg-white text-sm font-bold text-orange-700 hover:bg-orange-50"
               >
                 <X className="size-4" aria-hidden="true" />
                 {t("orders.clearSearch")}
@@ -547,7 +550,7 @@ export function OrdersClient({
           <AlertDialogFooter>
             <AlertDialogCancel
               disabled={isCancelling}
-              className="h-11 w-full rounded-xl border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
+              className="h-11 w-full rounded-lg border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 sm:w-auto"
             >
               {t("order.keepOrder")}
             </AlertDialogCancel>
@@ -558,7 +561,7 @@ export function OrdersClient({
                 event.preventDefault();
                 void handleConfirmCancel();
               }}
-              className="h-11 w-full gap-2 rounded-xl text-sm font-bold sm:w-auto"
+              className="h-11 w-full gap-2 rounded-lg text-sm font-bold sm:w-auto"
             >
               {isCancelling ? (
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />

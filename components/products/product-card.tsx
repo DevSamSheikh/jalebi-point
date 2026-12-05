@@ -40,7 +40,7 @@ export function ProductCard({
           : "bg-stone-50/80 ring-stone-200"
       }`}
     >
-      <CardContent className="flex h-full flex-col p-5">
+      <CardContent className="flex h-full flex-col p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="truncate text-lg font-extrabold tracking-tight text-stone-900">
@@ -85,7 +85,7 @@ export function ProductCard({
           )}
           onClick={() => onToggle(product)}
           disabled={toggleDisabled}
-          className="mt-5 flex min-h-11 w-full items-center gap-3 rounded-xl bg-orange-50/70 px-3 py-2 text-start ring-1 ring-orange-100 transition-colors hover:bg-orange-50 focus-visible:ring-2 focus-visible:ring-orange-500/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-70"
+          className="mt-5 flex min-h-11 w-full items-center gap-3 rounded-lg bg-orange-50/70 px-3 py-2 text-start ring-1 ring-orange-100 transition-colors hover:bg-orange-50 focus-visible:ring-2 focus-visible:ring-orange-500/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-70"
         >
           <span
             className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
@@ -126,7 +126,7 @@ export function ProductCard({
             type="button"
             variant="outline"
             onClick={() => onEdit(product)}
-            className="h-11 gap-2 rounded-xl border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 hover:text-orange-700"
+            className="h-11 gap-2 rounded-lg border-orange-200 bg-white text-sm font-bold text-stone-700 hover:bg-orange-50 hover:text-orange-700"
           >
             <Pencil className="size-4" aria-hidden="true" />
             {t("common.edit")}
@@ -135,7 +135,7 @@ export function ProductCard({
             type="button"
             variant="destructive"
             onClick={() => onDelete(product)}
-            className="h-11 gap-2 rounded-xl text-sm font-bold"
+            className="h-11 gap-2 rounded-lg text-sm font-bold"
           >
             <Trash2 className="size-4" aria-hidden="true" />
             {t("common.delete")}

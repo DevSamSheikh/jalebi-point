@@ -8,6 +8,7 @@ import { LocalDataProvider } from "@/components/local-data-provider";
 import { ResponsiveNav } from "@/components/responsive-nav";
 import { SkipLink } from "@/components/skip-link";
 import { UpdateBanner } from "@/components/update-banner";
+import { usePrintPrefs } from "@/lib/db/hooks";
 import { SerwistProvider } from "@serwist/turbopack/react";
 import {
   ShopSettingsProvider,
@@ -21,6 +22,7 @@ import { useLocalSettings } from "@/lib/db/hooks";
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const settings = useLocalSettings();
+  const printPrefs = usePrintPrefs();
 
   // Ask the browser to keep the local database and caches around.
   useEffect(() => {
@@ -63,6 +65,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               </div>
             </div>
             <UpdateBanner />
+            {/* @page cannot read the data attribute, so the paper size is
+                injected here from the device print preference. */}
+            <style>{`@media print { @page { size: ${printPrefs.paperWidth} auto; margin: 0; } }`}</style>
           </ShopSettingsProvider>
         </LanguageProvider>
       </SerwistProvider>

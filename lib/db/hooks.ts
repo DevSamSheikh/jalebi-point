@@ -5,6 +5,11 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { getLocalOrders } from "@/lib/orders/local";
 import type { Product } from "@/lib/supabase/database.types";
 
+import {
+  DEFAULT_PRINT_PREFS,
+  PRINT_PREFS_KEY,
+  type PrintPrefs,
+} from "./prefs";
 import { db, type SyncQueueItem } from "./local-db";
 
 /** All products, active first, in the same order the pages show them. */
@@ -28,6 +33,21 @@ export function useLocalOrders(limit = 50) {
 /** The single settings row, or undefined before the first sync. */
 export function useLocalSettings() {
   return useLiveQuery(() => db.settings.get(1), []);
+}
+
+/** Receipt printer preferences for this device, with defaults until loaded. */
+export function usePrintPrefs(): PrintPrefs {
+  return (
+    useLiveQuery(async () => {
+      const row = await db.kv.get(PRINT_PREFS_KEY);
+      const stored =
+        row?.value && typeof row.value === "object"
+          ? (row.value as Partial<PrintPrefs>)
+          : {};
+
+      return { ...DEFAULT_PRINT_PREFS, ...stored };
+    }, []) ?? DEFAULT_PRINT_PREFS
+  );
 }
 
 /** Number of writes still waiting to reach Supabase. */

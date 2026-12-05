@@ -513,6 +513,14 @@ export const en = {
     "Offline changes are saved on this device and sent when you are back online.",
   "settings.syncNow": "Sync now",
   "settings.syncing": "Syncing…",
+  "settings.printTitle": "Receipt printing",
+  "settings.printHint": "Thermal printer settings for this device.",
+  "settings.autoPrint": "Auto print",
+  "settings.autoPrintHint":
+    "Print the receipt automatically after a token is generated.",
+  "settings.paperWidth": "Paper width",
+  "settings.printDeviceNote":
+    "Printer settings are saved on this device only and work offline.",
   "update.available": "Update available, tap to refresh",
   "order.orderType": "Order type",
   "order.dineIn": "Dine in",

@@ -512,6 +512,13 @@ export const ur: Record<TranslationKey, string> = {
     "آف لائن تبدیلیاں اس ڈیوائس پر محفوظ رہتی ہیں اور آن لائن ہونے پر بھیج دی جاتی ہیں۔",
   "settings.syncNow": "ابھی سِنک کریں",
   "settings.syncing": "سِنک ہو رہا ہے…",
+  "settings.printTitle": "رسید پرنٹنگ",
+  "settings.printHint": "اس ڈیوائس کے تھرمل پرنٹر کی ترتیبات۔",
+  "settings.autoPrint": "خودکار پرنٹ",
+  "settings.autoPrintHint": "ٹوکن بننے پر رسید خودکار پرنٹ ہو جائے۔",
+  "settings.paperWidth": "کاغذ کی چوڑائی",
+  "settings.printDeviceNote":
+    "پرنٹر کی ترتیبات صرف اسی ڈیوائس پر محفوظ ہوتی ہیں اور آف لائن بھی کام کرتی ہیں۔",
   "update.available": "نیا ورژن دستیاب ہے، تازہ کرنے کے لیے دبائیں",
   "order.orderType": "آرڈر کی قسم",
   "order.dineIn": "یہیں کھائیں",

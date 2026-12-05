@@ -47,7 +47,7 @@ import type { TranslationKey } from "@/lib/i18n";
 import { translateServerMessage } from "@/lib/i18n/server-messages";
 import type { ClosingDay } from "@/lib/closing/compute";
 import { syncNow } from "@/lib/db/sync";
-import { usePendingSyncIds } from "@/lib/db/hooks";
+import { usePendingSyncIds, usePrintPrefs } from "@/lib/db/hooks";
 import {
   getClosingDay,
   getClosingHistory,
@@ -128,6 +128,7 @@ export function ClosingClient({
   dataVersion,
 }: ClosingClientProps) {
   const { language, t } = useTranslation();
+  const printPrefs = usePrintPrefs();
   const { currencySymbol, shopName } = useShopSettings();
   const todayKey = useMemo(() => karachiDateKey(), []);
 
@@ -1072,7 +1073,11 @@ export function ClosingClient({
       ) : null}
 
       {/* Thermal Printer Summary - hidden on screen, visible in print */}
-      <div className="thermal-receipt" lang={language}>
+      <div
+        className="thermal-receipt"
+        lang={language}
+        data-paper={printPrefs.paperWidth}
+      >
         <div className="receipt-page" dir={language === "ur" ? "rtl" : "ltr"}>
           <header className="text-center">
             <h2 className="text-base font-bold tracking-[0.12em] uppercase">

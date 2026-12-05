@@ -180,6 +180,18 @@ html[lang="ur"] label {
     padding: 8px 10px 12px;
   }
 
+  /* Keep the slip inside the printable area of the chosen paper width. */
+  .thermal-receipt[data-paper="58mm"] .receipt-page {
+    width: 46mm;
+    margin-inline: auto;
+    padding-inline: 1mm;
+  }
+
+  .thermal-receipt[data-paper="80mm"] .receipt-page {
+    width: 72mm;
+    margin-inline: auto;
+  }
+
   /* Exactly one page per copy, no trailing blank page. */
   .receipt-page + .receipt-page {
     break-before: page;

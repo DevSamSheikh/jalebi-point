@@ -34,6 +34,7 @@ import {
 } from "@/components/token/cart-utils";
 import { Button } from "@/components/ui/button";
 import { createLocalOrder } from "@/lib/orders/local";
+import { usePrintPrefs } from "@/lib/db/hooks";
 import {
   formatOrderDateTime,
   formatReceiptQuantity,
@@ -104,6 +105,7 @@ export function GenerateTokenClient({
 }: GenerateTokenClientProps) {
   const { language, t } = useTranslation();
   const { currencySymbol } = useShopSettings();
+  const printPrefs = usePrintPrefs();
   const [view, setView] = useState<ViewState>("grid");
   const [lines, setLines] = useState<TokenLine[]>([]);
   const [pickerId, setPickerId] = useState<{ product: Product; lineId: string | null } | null>(null);
@@ -268,14 +270,19 @@ export function GenerateTokenClient({
   }
 
   useEffect(() => {
-    if (view === "success" && completedOrder) {
+    if (
+      view === "success" &&
+      completedOrder &&
+      printPrefs.autoPrint &&
+      (printPrefs.customerCopy || printPrefs.packingCopy)
+    ) {
       // Auto-print after a short delay to ensure the UI is rendered
       const timer = setTimeout(() => {
         window.print();
       }, 500);
       return () => clearTimeout(timer);
     }
-  }, [view, completedOrder]);
+  }, [view, completedOrder, printPrefs.autoPrint, printPrefs.customerCopy, printPrefs.packingCopy]);
 
   if (loadError) {
     return (
@@ -310,6 +317,13 @@ export function GenerateTokenClient({
       completedOrder.tokenNumber,
       completedOrder.deviceCode,
     );
+
+    // When both copies are switched off, still print the customer copy so a
+    // print job never comes out blank.
+    const showCustomerCopy =
+      printPrefs.customerCopy ||
+      (!printPrefs.customerCopy && !printPrefs.packingCopy);
+    const showPackingCopy = printPrefs.packingCopy;
 
     return (
       <>
@@ -389,8 +403,14 @@ export function GenerateTokenClient({
         </article>
 
         {/* Thermal Printer Receipt - Hidden on screen, visible in print */}
-        <div ref={printRef} className="thermal-receipt" lang={language}>
+        <div
+          ref={printRef}
+          className="thermal-receipt"
+          lang={language}
+          data-paper={printPrefs.paperWidth}
+        >
           {/* Customer Copy */}
+          {showCustomerCopy ? (
           <div
             className="receipt-page"
             dir={language === "ur" ? "rtl" : "ltr"}
@@ -471,8 +491,10 @@ export function GenerateTokenClient({
               </p>
             </footer>
           </div>
+          ) : null}
 
           {/* Packing Copy */}
+          {showPackingCopy ? (
           <div
             className="receipt-page"
             dir={language === "ur" ? "rtl" : "ltr"}
@@ -539,6 +561,7 @@ export function GenerateTokenClient({
               </p>
             </footer>
           </div>
+          ) : null}
         </div>
       </>
     );

@@ -9,6 +9,7 @@ import {
   Languages,
   Loader2,
   LogOut,
+  Printer,
   RefreshCw,
   Save,
   Smartphone,
@@ -24,7 +25,13 @@ import { translateServerMessage } from "@/lib/i18n/server-messages";
 import { useTranslation } from "@/components/language-provider";
 import { useOnlineStatus } from "@/components/offline-banner";
 import { db } from "@/lib/db/local-db";
-import { DEVICE_CODE_KEY, setDeviceCode } from "@/lib/db/prefs";
+import { usePrintPrefs } from "@/lib/db/hooks";
+import {
+  DEVICE_CODE_KEY,
+  setDeviceCode,
+  setPrintPref,
+  type PaperWidth,
+} from "@/lib/db/prefs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatMoney } from "@/lib/orders/format";
@@ -200,6 +207,142 @@ function SyncSection() {
           )}
           {isSyncing ? t("settings.syncing") : t("settings.syncNow")}
         </Button>
+      </div>
+    </section>
+  );
+}
+
+const PAPER_WIDTHS: PaperWidth[] = ["58mm", "80mm"];
+
+function PrintToggle({
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-xl border border-orange-100 bg-orange-50/40 px-3.5 py-3">
+      <div className="min-w-0">
+        <p className="text-sm font-bold text-stone-800">{label}</p>
+        {hint ? (
+          <p className="mt-0.5 text-xs leading-5 text-stone-500">{hint}</p>
+        ) : null}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={() => onChange(!checked)}
+        className={`relative h-8 w-14 shrink-0 rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:outline-none ${
+          checked ? "bg-orange-600" : "bg-stone-300"
+        }`}
+      >
+        <span
+          className={`absolute top-1 size-6 rounded-full bg-white shadow transition-all ${
+            checked ? "start-7" : "start-1"
+          }`}
+        />
+      </button>
+    </div>
+  );
+}
+
+function PrintSection() {
+  const { t } = useTranslation();
+  const prefs = usePrintPrefs();
+
+  return (
+    <section className="rounded-xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
+      <div className="flex items-center gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-700">
+          <Printer className="size-5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-base font-bold text-stone-900 sm:text-lg">
+            {t("settings.printTitle")}
+          </h2>
+          <p className="text-xs font-semibold text-stone-500 sm:text-sm">
+            {t("settings.printHint")}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-5 space-y-3">
+        <PrintToggle
+          label={t("settings.autoPrint")}
+          hint={t("settings.autoPrintHint")}
+          checked={prefs.autoPrint}
+          onChange={(next) => void setPrintPref("autoPrint", next)}
+        />
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-orange-100 bg-orange-50/40 px-3.5 py-3">
+            <input
+              type="checkbox"
+              checked={prefs.customerCopy}
+              onChange={(event) =>
+                void setPrintPref("customerCopy", event.target.checked)
+              }
+              className="size-5 shrink-0 accent-orange-600"
+            />
+            <span className="text-sm font-bold text-stone-800">
+              {t("print.customerCopy")}
+            </span>
+          </label>
+          <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-orange-100 bg-orange-50/40 px-3.5 py-3">
+            <input
+              type="checkbox"
+              checked={prefs.packingCopy}
+              onChange={(event) =>
+                void setPrintPref("packingCopy", event.target.checked)
+              }
+              className="size-5 shrink-0 accent-orange-600"
+            />
+            <span className="text-sm font-bold text-stone-800">
+              {t("print.packingCopy")}
+            </span>
+          </label>
+        </div>
+
+        <div>
+          <p className="text-sm font-bold text-stone-800">
+            {t("settings.paperWidth")}
+          </p>
+          <div
+            role="group"
+            aria-label={t("settings.paperWidth")}
+            className="mt-2 grid grid-cols-2 gap-2"
+          >
+            {PAPER_WIDTHS.map((width) => {
+              const active = prefs.paperWidth === width;
+              return (
+                <button
+                  key={width}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => void setPrintPref("paperWidth", width)}
+                  className={`h-12 rounded-lg border px-3 text-sm font-bold transition-colors focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:outline-none ${
+                    active
+                      ? "border-orange-600 bg-orange-600 text-white shadow-lg shadow-orange-600/20"
+                      : "border-stone-200 bg-white text-stone-600 hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700"
+                  }`}
+                >
+                  {width}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <p className="text-xs leading-5 text-stone-500">
+          {t("settings.printDeviceNote")}
+        </p>
       </div>
     </section>
   );
@@ -539,6 +682,9 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
 
         {/* Sync status and manual refresh */}
         <SyncSection />
+
+        {/* Thermal printer preferences (saved on this device only) */}
+        <PrintSection />
 
         {/* Password */}
         <section className="rounded-xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">

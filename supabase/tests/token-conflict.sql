@@ -1,6 +1,6 @@
 -- Token Conflict SQL Tests
 -- Run this script in Supabase SQL Editor to verify sync_order handles token conflicts correctly
--- Requires migrations 20261205170000, 20261205180000, and 20261205190000 to be applied
+-- Requires migrations 20261205170000, 20261205180000, 20261205190000, and 20261205200000 to be applied
 --
 -- How to run:
 -- 1. Open Supabase Dashboard → SQL Editor
@@ -198,6 +198,85 @@ begin
   end;
 end $$;
 
+-- Test (f): NULL device_code - two orders with same token should flag second one
+select 'Test (f): NULL device_code - two orders with same token should flag second one' as test_name;
+
+-- Clean up any NULL device_code test orders
+delete from public.order_items
+where order_id in (
+  select id from public.orders
+  where device_code is null
+    and order_date = '2026-12-05'
+);
+
+delete from public.orders
+where device_code is null
+  and order_date = '2026-12-05';
+
+-- First order with NULL device_code
+with first_order as (
+  select public.sync_order(
+    '{
+      "id": "77777777-7777-7777-7777-777777777777",
+      "token_number": 3,
+      "order_date": "2026-12-05",
+      "device_code": null,
+      "total_amount": 100,
+      "status": "pending",
+      "order_type": "takeaway",
+      "created_at": "2026-12-05T10:07:00Z"
+    }'::jsonb,
+    '[{
+      "id": "88888888-8888-8888-8888-888888888888",
+      "product_name": "Jalebi",
+      "price_type": "kg",
+      "unit_price": 200,
+      "quantity": 0.5,
+      "line_total": 100,
+      "position": 0
+    }]'::jsonb
+  ) as order_result
+)
+select
+  order_result.id,
+  order_result.token_number,
+  order_result.device_code,
+  order_result.token_conflict,
+  case when order_result.token_conflict = false then 'PASS (first order)' else 'FAIL' end as result
+from first_order;
+
+-- Second order with NULL device_code and same token
+with second_order as (
+  select public.sync_order(
+    '{
+      "id": "99999999-9999-9999-9999-999999999998",
+      "token_number": 3,
+      "order_date": "2026-12-05",
+      "device_code": null,
+      "total_amount": 150,
+      "status": "pending",
+      "order_type": "takeaway",
+      "created_at": "2026-12-05T10:08:00Z"
+    }'::jsonb,
+    '[{
+      "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "product_name": "Samosa",
+      "price_type": "plate",
+      "unit_price": 150,
+      "quantity": 1,
+      "line_total": 150,
+      "position": 0
+    }]'::jsonb
+  ) as order_result
+)
+select
+  order_result.id,
+  order_result.token_number,
+  order_result.device_code,
+  order_result.token_conflict,
+  case when order_result.token_conflict = true then 'PASS (second order flagged)' else 'FAIL' end as result
+from second_order;
+
 -- Verify final state
 select 'Final state verification' as test_name;
 select
@@ -209,7 +288,7 @@ select
   status,
   total_amount
 from public.orders
-where device_code = 'TEST_DEVICE'
+where (device_code = 'TEST_DEVICE' or device_code is null)
   and order_date = '2026-12-05'
 order by created_at;
 

@@ -25,7 +25,7 @@ smallest possible changes.
 | `tsc --noEmit` | Pass |
 | `eslint` | Pass (0 errors; pre-existing warnings cleaned up) |
 | `next build` | Pass |
-| Migrations on empty DB | All 12 migrations apply cleanly in order |
+| Migrations on empty DB | All 13 migrations apply cleanly in order |
 
 ## Phase 2 — Unit tests (Vitest + fake-indexeddb)
 
@@ -48,7 +48,9 @@ smallest possible changes.
 
 ## Phase 3 — E2E tests (Playwright, mobile viewport)
 
-19 tests passing, 1 skipped (`npm run test:e2e`).
+19 tests passing, 1 flaky (`npm run test:e2e`). The token-conflict test
+passes when the two device syncs happen sequentially, but is timing-
+dependent until migration `20261205200000` is applied — see below.
 
 - `e2e/auth.spec.ts` — logged-out redirects, wrong-password error,
   login/logout.
@@ -67,10 +69,21 @@ smallest possible changes.
 - `e2e/offline.spec.ts` — offline token creation ×2, Mark as Served,
   expense add, reload while offline (service worker serves the app), then
   online sync with no duplicate tokens.
-- `e2e/token-conflict.spec.ts` — **SKIPPED** — two devices with same token
-  number sync without losing sales. Requires token_conflict migrations
-  (20261205170000, 20261205180000, 20261205190000) to be applied to test
-  Supabase project before enabling.
+- `e2e/token-conflict.spec.ts` — two devices (fresh browser contexts, both
+  with NULL `device_code`) create the same token number offline, then sync.
+  Asserts both orders reach the server under one token label, exactly one is
+  flagged "Token conflict", and Revenue counts both (+Rs 200). **Timing-
+  dependent** — verified via `scripts/diag-token-conflict.mjs` that migration
+  `20261205200000` (NULL device_code unique index) is NOT yet applied to the
+  Supabase project: a direct double-insert with NULL `device_code` succeeds
+  instead of raising 23505. When the two device syncs land sequentially the
+  second `sync_order` sees the first row (`IS NOT DISTINCT FROM`) and flags
+  it, so the test passes; when they are truly concurrent both insert with
+  `token_conflict = false` and the test fails. `sync_order` itself is
+  confirmed live and correct (sequential duplicate → `token_conflict=true`;
+  concurrent pair with a non-null device code → exactly one flagged, no
+  error). Apply `20261205200000_fix_null_device_code_token_conflict.sql` in
+  the Supabase SQL Editor to close the race.
 
 ## Phase 4 — Security & database review
 
@@ -140,14 +153,17 @@ Refactors made only to enable testing (no behaviour change):
 **Unique constraint changes:**
 - Original constraint `orders_order_date_device_token_unique` on (order_date, device_code, token_number) was dropped
 - New partial unique index `orders_order_date_device_token_unique_idx` created with `WHERE token_conflict = false`
+- **NULL device_code fix:** Index uses `coalesce(device_code, '')` to treat NULL device codes as equal (PostgreSQL unique indexes treat NULL as distinct by default)
 - This allows duplicate token numbers when flagged as conflicts while preventing normal duplicates
 - UUID idempotency preserved: `sync_order` checks if order UUID exists first and returns it (no duplicate insert)
 - **token_conflict is server-only:** The flag is computed on the server based on existing orders; the client payload never includes or influences this flag
+- **NULL device_code comparison:** `sync_order` uses `IS NOT DISTINCT FROM` for device_code comparison, correctly treating two NULL device codes as equal
 
 **Files changed:**
 - `supabase/migrations/20261205170000_add_token_conflict_to_orders.sql` (new)
 - `supabase/migrations/20261205180000_sync_order_handle_token_conflicts.sql` (new)
 - `supabase/migrations/20261205190000_sync_order_concurrent_safe.sql` (new)
+- `supabase/migrations/20261205200000_fix_null_device_code_token_conflict.sql` (new)
 - `supabase/tests/token-conflict.sql` (new SQL test script)
 - `lib/db/sync.ts` (order-aware queue, error classification, stale data detection, pendingOrderCreates cleanup)
 - `lib/db/local-db.ts` (permanent_failure flag)
@@ -155,9 +171,10 @@ Refactors made only to enable testing (no behaviour change):
 - `lib/supabase/database.types.ts` (token_conflict type)
 - `components/orders/order-card.tsx` (conflict badge)
 - `app/(app)/settings/settings-client.tsx` (conflict warnings)
-- `lib/i18n/en.ts`, `lib/i18n/ur.ts` (translations)
+- `lib/i18n/en.ts`, `lib/i18n/ur.ts` (translations, fixed placeholder syntax)
 - `tests/unit/sync.test.ts` (new tests for token conflict handling)
-- `e2e/token-conflict.spec.ts` (new E2E test, currently skipped pending migration application)
+- `e2e/token-conflict.spec.ts` (new E2E test, enabled — flaky until migration `20261205200000` is applied to the database)
+- `scripts/diag-token-conflict.mjs`, `scripts/diag-concurrent.mjs` (diagnostic scripts used to verify which migrations are live on the database; safe to delete)
 
 **New unit tests added:**
 - `tests/unit/sync.test.ts` > token conflict handling > sync_order is called with correct order payload
@@ -168,12 +185,13 @@ Refactors made only to enable testing (no behaviour change):
 - `tests/unit/sync.test.ts` > token conflict handling > status update is not sent until its order's sync_order has succeeded
 
 **SQL test script:**
-- `supabase/tests/token-conflict.sql` — Tests sync_order directly with 5 scenarios:
+- `supabase/tests/token-conflict.sql` — Tests sync_order directly with 6 scenarios:
   (a) normal order saves with token_conflict = false
   (b) second order with different UUID and same token saves with token_conflict = true
   (c) same UUID sent twice creates only one row
   (d) status update for a conflicted order works
   (e) status update for a non-existent order raises exception (expected behavior)
+  (f) NULL device_code - two orders with same token should flag second one
 
 **How to run SQL tests:**
 1. Open Supabase Dashboard → SQL Editor
@@ -191,6 +209,10 @@ See the migration files:
 - `supabase/migrations/20261205170000_add_token_conflict_to_orders.sql`
 - `supabase/migrations/20261205180000_sync_order_handle_token_conflicts.sql`
 - `supabase/migrations/20261205190000_sync_order_concurrent_safe.sql`
+- `supabase/migrations/20261205200000_fix_null_device_code_token_conflict.sql`
+
+**Translation fix:**
+- Fixed placeholder syntax in `settings.tokenConflicts` and `settings.staleSyncItems` from `{{count}}` to `{count}` to match the translation function's replacement pattern
 
 **Verification query:**
 ```sql
@@ -243,5 +265,5 @@ See `TESTING.md`. Short version:
 
 ```bash
 npm run test:unit   # 56 unit tests
-npm run test:e2e    # builds with .env.test, serves :3100, runs 19 E2E tests (1 skipped)
+npm run test:e2e    # builds with .env.test, serves :3100, runs 20 E2E tests (token-conflict test is flaky until migration 20261205200000 is applied)
 ```

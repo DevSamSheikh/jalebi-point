@@ -14,6 +14,7 @@ import type {
   OrderItem,
   OrderType,
 } from "@/lib/supabase/database.types";
+import { sortOrders, type CachedOrder } from "@/lib/orders/sort";
 import type { CreateOrderResult } from "@/lib/orders/types";
 
 export type LocalOrders = {
@@ -21,35 +22,13 @@ export type LocalOrders = {
   itemsByOrderId: Record<string, OrderItem[]>;
 };
 
-/**
- * The most recent cached orders, newest first, with their items. Today's
- * orders and every pending order are always included, even when they fall
- * outside the recent window, so the Orders page never hides an open token.
- */
-export async function getLocalOrders(limit = 50): Promise<LocalOrders> {
-  const todayKey = businessDateKey(new Date(), await getDayCutoffTime());
-
-  const [recent, today, pending] = await Promise.all([
-    db.orders.orderBy("created_at").reverse().limit(limit).toArray(),
-    db.orders.where("order_date").equals(todayKey).toArray(),
-    db.orders.where("status").equals("pending").toArray(),
-  ]);
-
-  const seen = new Set<string>();
-  const orders = [...recent, ...today, ...pending]
-    .filter((order) => {
-      if (seen.has(order.id)) {
-        return false;
-      }
-      seen.add(order.id);
-      return true;
-    })
-    .sort((a, b) => b.created_at.localeCompare(a.created_at));
-
+async function loadOrderItems(
+  orders: Order[],
+): Promise<Record<string, OrderItem[]>> {
   const itemsByOrderId: Record<string, OrderItem[]> = {};
 
   if (orders.length === 0) {
-    return { orders, itemsByOrderId };
+    return itemsByOrderId;
   }
 
   const items = await db.order_items
@@ -67,7 +46,54 @@ export async function getLocalOrders(limit = 50): Promise<LocalOrders> {
     );
   }
 
-  return { orders, itemsByOrderId };
+  return itemsByOrderId;
+}
+
+/**
+ * The most recent cached orders, newest first, with their items. Today's
+ * orders and every pending order are always included, even when they fall
+ * outside the recent window, so the Orders page never hides an open token.
+ */
+export async function getLocalOrders(limit = 50): Promise<LocalOrders> {
+  const todayKey = businessDateKey(new Date(), await getDayCutoffTime());
+
+  const [recent, today, pending] = await Promise.all([
+    db.orders.orderBy("created_at").reverse().limit(limit).toArray(),
+    db.orders.where("order_date").equals(todayKey).toArray(),
+    db.orders.where("status").equals("pending").toArray(),
+  ]);
+
+  const seen = new Set<string>();
+  const orders = sortOrders(
+    [...recent, ...today, ...pending].filter((order) => {
+      if (seen.has(order.id)) {
+        return false;
+      }
+      seen.add(order.id);
+      return true;
+    }),
+  );
+
+  return { orders, itemsByOrderId: await loadOrderItems(orders) };
+}
+
+/**
+ * Cached orders whose business date (order_date) falls inside the
+ * YYYY-MM-DD range, newest first, with their items. Used by the Orders
+ * page date filter; the cache covers roughly the last 60 days.
+ */
+export async function getLocalOrdersInRange(
+  fromKey: string,
+  toKey: string,
+): Promise<LocalOrders> {
+  const orders = sortOrders(
+    await db.orders
+      .where("order_date")
+      .between(fromKey, toKey, true, true)
+      .toArray(),
+  );
+
+  return { orders, itemsByOrderId: await loadOrderItems(orders) };
 }
 
 export function newId() {
@@ -155,6 +181,13 @@ export async function createLocalOrder(
         const orderId = newId();
         const createdAt = new Date().toISOString();
 
+        // Device-local sequence for the shared order sort: breaks ties
+        // between orders created in the same millisecond. Never synced.
+        const seqRow = await db.kv.get("order_seq");
+        const sortSeq =
+          (typeof seqRow?.value === "number" ? seqRow.value : 0) + 1;
+        await db.kv.put({ key: "order_seq", value: sortSeq });
+
         const orderItems: OrderItem[] = items.map((item, index) => ({
           id: newId(),
           order_id: orderId,
@@ -166,7 +199,7 @@ export async function createLocalOrder(
           position: index,
         }));
 
-        const order: Order = {
+        const order: CachedOrder = {
           id: orderId,
           token_number: tokenNumber,
           order_date: orderDate,
@@ -179,6 +212,7 @@ export async function createLocalOrder(
           order_type: orderType,
           token_conflict: false,
           created_at: createdAt,
+          sort_seq: sortSeq,
           served_at: null,
           status_changed_at: null,
         };

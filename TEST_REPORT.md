@@ -319,11 +319,90 @@ New E2E test:
   `T-A<n>` / `T-B<n>` orders appear on the Orders page with no "Token
   conflict" badge.
 
+## Update — 2026-12-06 (later): Sync safety + stable Orders list & date filter
+
+**Part 0 — sync safety.**
+
+- `isFailedSyncItem` (`lib/db/local-db.ts`) now counts any queue item with
+  `permanent_failure = true` as failed immediately, not only after 5
+  attempts. Failed items show the warning badge in the top-bar sync
+  indicator (first error message in the tooltip) and in Settings > Sync,
+  which now lists every failed item with its error message plus per-item
+  **Retry** (`retrySyncQueueItem`, which also clears `permanent_failure`
+  so the push is actually attempted again — `retryFailedSyncs` now clears
+  the flag too) and **Dismiss** (`dismissSyncQueueItem`) buttons.
+- Closing page: when `sync_queue` holds any items (waiting or failed —
+  failed rows stay queued so `pendingCount` covers both), an amber banner
+  "N items are not synced yet. Sync now before closing." with a **Sync
+  now** button appears above Close Day, and the confirmation dialog shows
+  an extra warning that requires ticking "I understand — close the day
+  anyway" before the action is enabled.
+
+**Part 1 — Orders list order and date filter.**
+
+- New shared sort `lib/orders/sort.ts` (`compareOrders`/`sortOrders`):
+  device-side `created_at` at millisecond precision → device-local
+  `sort_seq` (new kv counter assigned in `createLocalOrder`, never sent
+  to Supabase) → `id`. Never token label, `updated_at`, or sync time.
+  Used by `getLocalOrders`, `getLocalOrdersInRange`, the server fetch,
+  the remote range fetch, and the screen merge. `sync_order` already
+  stores the client-sent `created_at`
+  (`coalesce((p_order ->> 'created_at')::timestamptz, now())` in
+  `20261205190000_sync_order_concurrent_safe.sql`), so **no SQL
+  migration was needed** — server time is never written to `created_at`.
+  `pullFromSupabase` now preserves the local `created_at`/`sort_seq` for
+  rows the device already has, so a sync, realtime update, reload, or an
+  order from the other device can never move an existing card. Cards keep
+  `key={order.id}`; status changes only re-filter, never reorder.
+- Date filter on Orders: business-date range (`order_date`) with **Today**
+  / **Yesterday** quick buttons, a single-day picker for any past day,
+  and an optional from–to range. Shows "Business day: 5 Dec, 4:00 AM to
+  6 Dec, 4:00 AM" (or "Business days: …" for ranges) plus the order
+  count. Combines with the All/Pending/Served/Cancelled status chips and
+  token/item search. The ~60-day Dexie cache serves offline; older days
+  are fetched from Supabase in pages of 100 when online. Offline +
+  uncached day shows a clear notice instead of an empty list. Past-day
+  pending orders keep Mark as Served / Cancel (only served/cancelled
+  orders hide them, as before). English and Urdu strings added.
+
+### Test results (2026-12-06, second run)
+
+| Check | Result |
+| --- | --- |
+| `tsc --noEmit` | Pass |
+| `npm run lint` | Pass |
+| `next build` | Pass |
+| `npm run test:unit` | **101 tests, 10 files — all passing** |
+| `npm run test:e2e` | **33 tests — all passing** |
+
+New/updated unit tests:
+
+- `tests/unit/sync.test.ts` — `permanent_failure` flags failed on the
+  first attempt; `retrySyncQueueItem` clears the flag and pushes;
+  `dismissSyncQueueItem` removes without pushing.
+- `tests/unit/order-sort.test.ts` (new, 7 tests) — newest-on-top order,
+  ms precision, same-second two-device determinism, `sort_seq` tie-break,
+  status change and `created_at` reformat never move a card, no sorting
+  by token label.
+- `tests/unit/orders-range.test.ts` (new, 3 tests) — 01:30 AM order
+  belongs to the previous business day under the 04:00 cutoff; range
+  query returns newest-first with T-1 at the bottom; same-millisecond
+  orders keep creation order via `sort_seq`.
+
+New/updated E2E:
+
+- `e2e/orders-list.spec.ts` (new, 2 tests) — creates 5 tokens (2 while
+  offline), syncs, reloads, asserts the token list is byte-identical
+  before/after with strictly descending token numbers on top; opens a
+  past business day via Yesterday and the date picker.
+- `e2e/closing.spec.ts` — acknowledges the new unsynced-changes checkbox
+  when it appears in the close/update dialogs.
+
 ## How to re-run
 
 See `TESTING.md`. Short version:
 
 ```bash
-npm run test:unit   # 66 unit tests
-npm run test:e2e    # builds with .env.test, serves :3100, runs 21 E2E tests
+npm run test:unit   # 101 unit tests
+npm run test:e2e    # builds with .env.test, serves :3100, runs 33 E2E tests
 ```

@@ -7,7 +7,9 @@ import { createExpense } from "@/lib/expenses/local";
 import { createLocalOrder } from "@/lib/orders/local";
 import { saveLocalClosing } from "@/lib/closing/local";
 import {
+  dismissSyncQueueItem,
   retryFailedSyncs,
+  retrySyncQueueItem,
   syncNow,
 } from "@/lib/db/sync";
 import type { CreateOrderItem } from "@/lib/supabase/database.types";
@@ -295,6 +297,64 @@ describe("failed sync warning state", () => {
     const failed = all.filter(isFailedSyncItem);
     expect(failed).toHaveLength(1);
     expect((failed[0].payload as { id: string }).id).toBe("y");
+  });
+
+  it("flags permanent failures immediately, even on the first attempt", async () => {
+    await db.sync_queue.add({
+      entity: "orders",
+      operation: "create",
+      payload: { id: "perm" },
+      created_at: new Date().toISOString(),
+      attempts: 1,
+      permanent_failure: true,
+      error_message: "duplicate key value violates unique constraint",
+    });
+    await db.sync_queue.add({
+      entity: "expenses",
+      operation: "create",
+      payload: { id: "ok" },
+      created_at: new Date().toISOString(),
+      attempts: 1,
+    });
+
+    const all = await db.sync_queue.toArray();
+    const failed = all.filter(isFailedSyncItem);
+    expect(failed).toHaveLength(1);
+    expect(failed[0].error_message).toContain("duplicate key");
+  });
+
+  it("retrySyncQueueItem clears a permanent failure and pushes again", async () => {
+    await db.sync_queue.add({
+      entity: "expenses",
+      operation: "create",
+      payload: { id: "exp-1", title: "Sugar", amount: 100 },
+      created_at: new Date().toISOString(),
+      attempts: 1,
+      permanent_failure: true,
+      error_message: "boom",
+    });
+
+    await retrySyncQueueItem((await db.sync_queue.toArray())[0].id!);
+
+    // The item was retried: the fake client upserts it successfully.
+    expect(tableCalls).toContainEqual({ table: "expenses", op: "upsert" });
+    expect(await db.sync_queue.count()).toBe(0);
+  });
+
+  it("dismissSyncQueueItem removes the item without pushing", async () => {
+    await db.sync_queue.add({
+      entity: "expenses",
+      operation: "create",
+      payload: { id: "exp-2" },
+      created_at: new Date().toISOString(),
+      attempts: 7,
+      permanent_failure: true,
+    });
+
+    await dismissSyncQueueItem((await db.sync_queue.toArray())[0].id!);
+
+    expect(await db.sync_queue.count()).toBe(0);
+    expect(tableCalls).toHaveLength(0);
   });
 
   it("retryFailedSyncs clears the backoff on failed items", async () => {

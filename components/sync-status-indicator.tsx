@@ -4,6 +4,7 @@ import { AlertTriangle, CloudOff, Loader2, RefreshCw, Wifi } from "lucide-react"
 
 import { useTranslation } from "@/components/language-provider";
 import { useLocalDataStatus } from "@/components/local-data-provider";
+import { useFailedSyncItems } from "@/lib/db/hooks";
 
 /**
  * Small Online/Offline pill with the number of rows waiting to sync, plus a
@@ -20,6 +21,9 @@ export function SyncStatusIndicator() {
     sync,
     retrySync,
   } = useLocalDataStatus();
+  const failedItems = useFailedSyncItems();
+  const firstError = failedItems.find((item) => item.error_message)
+    ?.error_message;
 
   const pendingLabel = t(
     pendingCount === 1 ? "sync.pendingOne" : "sync.pendingMany",
@@ -69,8 +73,8 @@ export function SyncStatusIndicator() {
           type="button"
           onClick={retrySync}
           disabled={!isOnline || isSyncing}
-          title={t("sync.failed")}
-          aria-label={t("sync.failed")}
+          title={firstError ?? t("sync.failed")}
+          aria-label={firstError ?? t("sync.failed")}
           className="flex h-9 items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 text-[11px] font-bold text-red-700 transition-colors hover:bg-red-100 disabled:cursor-default disabled:opacity-60"
         >
           <AlertTriangle className="size-3.5" aria-hidden="true" />

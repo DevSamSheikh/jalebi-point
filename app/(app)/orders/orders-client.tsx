@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
+  CalendarDays,
   CheckCircle2,
   ChevronLeft,
   Loader2,
@@ -38,7 +39,8 @@ import { syncNow } from "@/lib/db/sync";
 import { usePendingSyncOrderIds } from "@/lib/db/hooks";
 import { translateServerMessage } from "@/lib/i18n/server-messages";
 import { setLocalOrderStatus } from "@/lib/orders/local";
-import { businessDateKey } from "@/lib/db/dates";
+import { shiftDateKey } from "@/lib/db/dates";
+import type { OrdersDateRange } from "@/app/(app)/orders/orders-screen";
 import {
   formatMoney,
   formatOrderDateTime,
@@ -50,24 +52,34 @@ type OrdersClientProps = {
   orders: Order[];
   itemsByOrderId: Record<string, OrderItem[]>;
   loadError: string | null;
+  dateRange: OrdersDateRange;
+  todayKey: string;
+  /** First business date kept in the ~60 day local cache. */
+  cacheStartKey: string;
+  isOnline: boolean;
+  remoteLoading: boolean;
+  remoteError: boolean;
+  onDateRangeChange: (range: OrdersDateRange) => void;
+  /** True when the device cache holds any order at all. */
+  hasAnyOrders: boolean;
 };
 
-type OrderFilter = "today" | "pending" | "served" | "cancelled";
+type StatusFilter = "all" | "pending" | "served" | "cancelled";
 
-const filters: { id: OrderFilter; labelKey: TranslationKey }[] = [
-  { id: "today", labelKey: "orders.filterToday" },
+const statusFilters: { id: StatusFilter; labelKey: TranslationKey }[] = [
+  { id: "all", labelKey: "orders.filterAll" },
   { id: "pending", labelKey: "orders.filterPending" },
   { id: "served", labelKey: "orders.filterServed" },
   { id: "cancelled", labelKey: "orders.filterCancelled" },
 ];
 
 const emptyCopy: Record<
-  OrderFilter,
+  StatusFilter,
   { titleKey: TranslationKey; hintKey: TranslationKey }
 > = {
-  today: {
-    titleKey: "orders.emptyTodayTitle",
-    hintKey: "orders.emptyTodayHint",
+  all: {
+    titleKey: "orders.emptyAllTitle",
+    hintKey: "orders.emptyAllHint",
   },
   pending: {
     titleKey: "orders.emptyPendingTitle",
@@ -83,15 +95,53 @@ const emptyCopy: Record<
   },
 };
 
+const dayLabelFormatter = new Intl.DateTimeFormat("en-PK", {
+  timeZone: "UTC",
+  day: "numeric",
+  month: "short",
+});
+
+/** "2026-12-05" -> the Date at UTC midnight used only for label formatting. */
+function parseDateKey(key: string) {
+  const [year, month, day] = key.split("-").map(Number);
+
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+/** "04:00" -> "4:00 AM". */
+function formatCutoffLabel(cutoff: string) {
+  const [hours, minutes] = cutoff.split(":").map(Number);
+  const period = hours >= 12 ? "PM" : "AM";
+  const hour12 = hours % 12 === 0 ? 12 : hours % 12;
+
+  return `${hour12}:${String(minutes).padStart(2, "0")} ${period}`;
+}
+
+/** "5 Dec, 4:00 AM" — one business-day boundary for the filter line. */
+function formatDayBoundary(dateKey: string, cutoff: string) {
+  return `${dayLabelFormatter.format(parseDateKey(dateKey))}, ${formatCutoffLabel(cutoff)}`;
+}
+
 export function OrdersClient({
   orders,
   itemsByOrderId,
   loadError,
+  dateRange,
+  todayKey,
+  cacheStartKey,
+  isOnline,
+  remoteLoading,
+  remoteError,
+  onDateRangeChange,
+  hasAnyOrders,
 }: OrdersClientProps) {
   const { t } = useTranslation();
   const { currencySymbol, shopName, tokenPrefix, dayCutoffTime } =
     useShopSettings();
-  const [filter, setFilter] = useState<OrderFilter>("today");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [rangeOpen, setRangeOpen] = useState(false);
+  const [rangeFrom, setRangeFrom] = useState(dateRange.from);
+  const [rangeTo, setRangeTo] = useState(dateRange.to);
   const [query, setQuery] = useState("");
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -107,19 +157,14 @@ export function OrdersClient({
     [pendingSyncOrderIds],
   );
 
+  const isSingleDay = dateRange.from === dateRange.to;
+  const uncachedOffline = !isOnline && dateRange.from < cacheStartKey;
+
   const visibleOrders = useMemo(() => {
     const search = query.trim().toLowerCase();
-    // Read the business date inside the memo so an always-open PWA rolls
-    // over to the new day on the next data refresh instead of pinning it.
-    const todayKey = businessDateKey(new Date(), dayCutoffTime);
 
     return orders.filter((order) => {
-      const matchesFilter =
-        filter === "today"
-          ? order.order_date === todayKey
-          : order.status === filter;
-
-      if (!matchesFilter) {
+      if (statusFilter !== "all" && order.status !== statusFilter) {
         return false;
       }
 
@@ -143,7 +188,38 @@ export function OrdersClient({
         item.product_name.toLowerCase().includes(search),
       );
     });
-  }, [orders, itemsByOrderId, filter, query, tokenPrefix, dayCutoffTime]);
+  }, [orders, itemsByOrderId, statusFilter, query, tokenPrefix]);
+
+  const businessDayLine = useMemo(() => {
+    const start = formatDayBoundary(dateRange.from, dayCutoffTime);
+    const end = formatDayBoundary(
+      shiftDateKey(dateRange.to, 1),
+      dayCutoffTime,
+    );
+
+    return isSingleDay
+      ? t("settings.businessDayWindow", { start, end })
+      : t("orders.businessDaysWindow", { start, end });
+  }, [dateRange.from, dateRange.to, isSingleDay, dayCutoffTime, t]);
+
+  function selectSingleDay(key: string) {
+    setRangeOpen(false);
+    onDateRangeChange({ from: key, to: key });
+  }
+
+  function openRangePicker() {
+    setRangeFrom(dateRange.from);
+    setRangeTo(dateRange.to === dateRange.from ? dateRange.from : dateRange.to);
+    setRangeOpen(true);
+  }
+
+  function applyRange() {
+    const from = rangeFrom || dateRange.from;
+    const to = rangeTo || rangeFrom || dateRange.to;
+    const [start, end] = from <= to ? [from, to] : [to, from];
+
+    onDateRangeChange({ from: start, to: end });
+  }
 
   const selectedOrder = orders.find((order) => order.id === selectedOrderId);
   const selectedItems = selectedOrderId ? itemsByOrderId[selectedOrderId] ?? [] : [];
@@ -231,7 +307,9 @@ export function OrdersClient({
     );
   }
 
-  if (orders.length === 0) {
+  // The welcome empty state is only for a shop with no orders at all; an
+  // empty day or range still needs the date filter to navigate away.
+  if (!hasAnyOrders) {
     return (
       <article className="mx-auto w-full max-w-7xl">
         <header className="mb-6">
@@ -393,7 +471,7 @@ export function OrdersClient({
     );
   }
 
-  const empty = emptyCopy[filter];
+  const empty = emptyCopy[statusFilter];
 
   return (
     <article className="mx-auto w-full max-w-7xl">
@@ -409,6 +487,104 @@ export function OrdersClient({
           {t("orders.subtitle")}
         </p>
       </header>
+
+      {/* Date filter: quick days, a single-day picker, or a from–to range */}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div
+          role="group"
+          aria-label={t("orders.dateFilterAria")}
+          className="flex items-center gap-1.5"
+        >
+          <button
+            type="button"
+            aria-pressed={isSingleDay && dateRange.from === todayKey}
+            onClick={() => selectSingleDay(todayKey)}
+            className={`h-11 shrink-0 rounded-lg border px-3 text-[13px] font-bold transition-colors ${
+              isSingleDay && dateRange.from === todayKey
+                ? "border-orange-600 bg-orange-600 text-white shadow-lg shadow-orange-600/20"
+                : "border-stone-200 bg-white text-stone-600 hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700"
+            }`}
+          >
+            {t("orders.filterToday")}
+          </button>
+          <button
+            type="button"
+            aria-pressed={
+              isSingleDay && dateRange.from === shiftDateKey(todayKey, -1)
+            }
+            onClick={() => selectSingleDay(shiftDateKey(todayKey, -1))}
+            className={`h-11 shrink-0 rounded-lg border px-3 text-[13px] font-bold transition-colors ${
+              isSingleDay && dateRange.from === shiftDateKey(todayKey, -1)
+                ? "border-orange-600 bg-orange-600 text-white shadow-lg shadow-orange-600/20"
+                : "border-stone-200 bg-white text-stone-600 hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700"
+            }`}
+          >
+            {t("orders.filterYesterday")}
+          </button>
+        </div>
+
+        {rangeOpen ? (
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <Input
+              type="date"
+              value={rangeFrom}
+              max={todayKey}
+              onChange={(event) => setRangeFrom(event.target.value)}
+              aria-label={t("orders.dateFrom")}
+              className="h-11 w-auto min-w-0 flex-1 rounded-lg border-stone-200 bg-white text-sm font-semibold"
+            />
+            <span className="text-xs font-bold text-stone-400" aria-hidden="true">
+              {t("orders.dateTo")}
+            </span>
+            <Input
+              type="date"
+              value={rangeTo}
+              max={todayKey}
+              onChange={(event) => setRangeTo(event.target.value)}
+              aria-label={t("orders.dateTo")}
+              className="h-11 w-auto min-w-0 flex-1 rounded-lg border-stone-200 bg-white text-sm font-semibold"
+            />
+            <Button
+              type="button"
+              onClick={applyRange}
+              className="h-11 rounded-lg bg-orange-600 px-4 text-sm font-bold text-white hover:bg-orange-700"
+            >
+              {t("orders.applyRange")}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <div className="relative min-w-0 flex-1">
+              <CalendarDays
+                className="pointer-events-none absolute top-1/2 inset-s-3.5 size-4 -translate-y-1/2 text-stone-400"
+                aria-hidden="true"
+              />
+              <Input
+                type="date"
+                value={isSingleDay ? dateRange.from : ""}
+                max={todayKey}
+                onChange={(event) => {
+                  if (event.target.value) {
+                    selectSingleDay(event.target.value);
+                  }
+                }}
+                aria-label={t("orders.datePicker")}
+                className="h-11 rounded-lg border-stone-200 bg-white ps-10 text-sm font-semibold"
+              />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              aria-pressed={false}
+              onClick={openRangePicker}
+              className="h-11 shrink-0 gap-1.5 rounded-lg border-stone-200 bg-white px-3 text-[13px] font-bold text-stone-600 hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700"
+            >
+              <CalendarDays className="size-4" aria-hidden="true" />
+              {t("orders.rangeToggle")}
+            </Button>
+          </div>
+        )}
+      </div>
 
       <div className="mt-4 flex items-center gap-2">
         <div className="relative min-w-0 flex-1">
@@ -441,15 +617,15 @@ export function OrdersClient({
           aria-label={t("orders.filterAria")}
           className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto scrollbar-none sm:flex-none [&::-webkit-scrollbar]:hidden"
         >
-          {filters.map(({ id, labelKey }) => {
-            const isActive = filter === id;
+          {statusFilters.map(({ id, labelKey }) => {
+            const isActive = statusFilter === id;
 
             return (
               <button
                 key={id}
                 type="button"
                 aria-pressed={isActive}
-                onClick={() => setFilter(id)}
+                onClick={() => setStatusFilter(id)}
                 className={`h-11 shrink-0 rounded-lg border px-3 text-[13px] font-bold transition-colors ${
                   isActive
                     ? "border-orange-600 bg-orange-600 text-white shadow-lg shadow-orange-600/20"
@@ -463,12 +639,44 @@ export function OrdersClient({
         </div>
       </div>
 
-      <p className="mt-4 text-sm font-semibold text-stone-600">
-        {t(
-          visibleOrders.length === 1 ? "orders.countOne" : "orders.countMany",
-          { count: visibleOrders.length },
-        )}
-      </p>
+      <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-stone-600">
+        <span>{businessDayLine}</span>
+        <span aria-hidden="true">·</span>
+        <span>
+          {t(
+            visibleOrders.length === 1
+              ? "orders.countOne"
+              : "orders.countMany",
+            { count: visibleOrders.length },
+          )}
+        </span>
+        {remoteLoading ? (
+          <span className="flex items-center gap-1 text-orange-700">
+            <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+            {t("orders.loadingOlder")}
+          </span>
+        ) : null}
+      </div>
+
+      {remoteError ? (
+        <div
+          role="alert"
+          className="mt-3 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm leading-6 font-semibold text-red-800"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{t("orders.remoteError")}</span>
+        </div>
+      ) : null}
+
+      {uncachedOffline ? (
+        <div
+          role="status"
+          className="mt-3 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm leading-6 font-semibold text-amber-900"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{t("orders.notCachedOffline")}</span>
+        </div>
+      ) : null}
 
       <div className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {visibleOrders.map((order) => (

@@ -211,9 +211,25 @@ export const en = {
   "orders.emptyHint":
     "Generate your first token from the Generate Token tab, and it will appear here.",
   "orders.filterToday": "Today",
+  "orders.filterYesterday": "Yesterday",
+  "orders.filterAll": "All",
   "orders.filterPending": "Pending",
   "orders.filterServed": "Served",
   "orders.filterCancelled": "Cancelled",
+  "orders.dateFilterAria": "Filter orders by date",
+  "orders.datePicker": "Choose a business day",
+  "orders.dateFrom": "From date",
+  "orders.dateTo": "To date",
+  "orders.applyRange": "Apply",
+  "orders.rangeToggle": "Range",
+  "orders.businessDaysWindow": "Business days: {start} to {end}",
+  "orders.notCachedOffline":
+    "This day is not saved on this device. Connect to the internet to load older orders.",
+  "orders.loadingOlder": "Loading older orders…",
+  "orders.remoteError":
+    "Could not load older orders. Check your connection and try again.",
+  "orders.emptyAllTitle": "No orders in this range",
+  "orders.emptyAllHint": "Try another day or clear the filters.",
   "orders.searchPlaceholder": "Search token or item",
   "orders.searchAria": "Search orders by token or product",
   "orders.filterAria": "Filter orders",
@@ -422,6 +438,13 @@ export const en = {
   "closing.loadError":
     "Could not load this day's figures. Please try again.",
   "closing.savedFor": "Closing saved for {date}.",
+  "closing.unsyncedOne":
+    "{count} item is not synced yet. Sync now before closing.",
+  "closing.unsyncedMany":
+    "{count} items are not synced yet. Sync now before closing.",
+  "closing.unsyncedConfirm":
+    "{count} items are still not synced. The day can be closed anyway, but they stay on this device until they sync.",
+  "closing.ackUnsynced": "I understand — close the day anyway",
 
   "print.customerCopy": "Customer Copy",
   "print.packingCopy": "Packing Copy",
@@ -516,6 +539,11 @@ export const en = {
   "sync.waiting": "Waiting to sync",
   "sync.failed": "Some changes failed to sync. Tap Retry to try again.",
   "sync.retry": "Retry",
+  "sync.dismiss": "Dismiss",
+  "sync.entity.orders": "Order",
+  "sync.entity.order_items": "Order items",
+  "sync.entity.expenses": "Expense",
+  "sync.entity.daily_closings": "Day closing",
   "sync.never": "Not synced yet",
   "settings.syncTitle": "Sync",
   "settings.syncHint":
@@ -526,6 +554,9 @@ export const en = {
   "settings.tokenConflictsHint": "Some orders have duplicate token numbers. These were saved but may need manual review.",
   "settings.staleSyncItems": "Stale sync items: {count}",
   "settings.staleSyncItemsHint": "Some queued changes reference data that no longer exists on the server. These may need to be cleared.",
+  "settings.failedSyncItems": "Failed to sync: {count}",
+  "settings.failedSyncItemsHint":
+    "These changes could not be sent to Supabase. Retry them, or dismiss them to stop the warning.",
   "settings.printTitle": "Receipt printing",
   "settings.printHint": "Thermal printer settings for this device.",
   "settings.autoPrint": "Auto print",

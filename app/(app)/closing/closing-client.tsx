@@ -15,12 +15,14 @@ import {
   PackageOpen,
   Printer,
   ReceiptText,
+  RefreshCw,
   TrendingDown,
   Wallet,
   XCircle,
 } from "lucide-react";
 
 import { useTranslation } from "@/components/language-provider";
+import { useLocalDataStatus } from "@/components/local-data-provider";
 import { useShopSettings } from "@/components/shop-settings-provider";
 import {
   AlertDialog,
@@ -138,6 +140,10 @@ export function ClosingClient({
   const [day, setDay] = useState<ClosingDay>(initialDay);
   const [history, setHistory] = useState<DailyClosing[]>(initialHistory);
   const pendingClosingIds = usePendingSyncIds("daily_closings");
+  const { pendingCount, isOnline, isSyncing, sync } = useLocalDataStatus();
+  // Failed pushes stay in the queue, so pendingCount covers both
+  // "waiting to sync" and "failed" items.
+  const unsyncedCount = pendingCount;
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -150,6 +156,7 @@ export function ClosingClient({
   const [cashError, setCashError] = useState<string | null>(null);
 
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [ackUnsynced, setAckUnsynced] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -246,6 +253,7 @@ export function ClosingClient({
 
     setCashError(null);
     setSaveError(null);
+    setAckUnsynced(false);
     setConfirmOpen(true);
   }
 
@@ -711,6 +719,39 @@ export function ClosingClient({
           </p>
         ) : null}
 
+        {unsyncedCount > 0 ? (
+          <div className="mt-4 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="flex items-start gap-2 text-sm leading-6 font-semibold text-amber-900">
+              <AlertTriangle
+                className="mt-0.5 size-4 shrink-0"
+                aria-hidden="true"
+              />
+              <span>
+                {t(
+                  unsyncedCount === 1
+                    ? "closing.unsyncedOne"
+                    : "closing.unsyncedMany",
+                  { count: unsyncedCount },
+                )}
+              </span>
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={sync}
+              disabled={!isOnline || isSyncing}
+              className="h-11 shrink-0 gap-2 rounded-lg border-amber-300 bg-white px-4 text-sm font-bold text-amber-800 hover:bg-amber-100"
+            >
+              {isSyncing ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <RefreshCw className="size-4" aria-hidden="true" />
+              )}
+              {t("settings.syncNow")}
+            </Button>
+          </div>
+        ) : null}
+
         <div className="mt-5 flex flex-col gap-2 sm:flex-row">
           <Button
             type="button"
@@ -915,6 +956,29 @@ export function ClosingClient({
             </p>
           ) : null}
 
+          {unsyncedCount > 0 ? (
+            <div className="space-y-2.5">
+              <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm leading-6 font-semibold text-amber-900">
+                <AlertTriangle
+                  className="mt-0.5 size-4 shrink-0"
+                  aria-hidden="true"
+                />
+                {t("closing.unsyncedConfirm", { count: unsyncedCount })}
+              </p>
+              <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/60 px-3.5 py-2.5">
+                <input
+                  type="checkbox"
+                  checked={ackUnsynced}
+                  onChange={(event) => setAckUnsynced(event.target.checked)}
+                  className="size-5 shrink-0 accent-orange-600"
+                />
+                <span className="text-sm font-bold text-amber-900">
+                  {t("closing.ackUnsynced")}
+                </span>
+              </label>
+            </div>
+          ) : null}
+
           {saveError ? (
             <p
               role="alert"
@@ -932,7 +996,7 @@ export function ClosingClient({
               {t("common.cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
-              disabled={isSaving}
+              disabled={isSaving || (unsyncedCount > 0 && !ackUnsynced)}
               onClick={(event) => {
                 event.preventDefault();
                 void handleConfirmClose();

@@ -3,6 +3,8 @@
 import { createClient } from "@/lib/supabase/server";
 import type { Order, OrderItem } from "@/lib/supabase/database.types";
 
+import { sortOrders } from "./sort";
+
 export type OrdersWithItems = {
   orders: Order[];
   itemsByOrderId: Record<string, OrderItem[]>;
@@ -29,7 +31,8 @@ export async function getOrdersWithItems(): Promise<OrdersWithItems> {
     };
   }
 
-  const orderIds = orders.map((order) => order.id);
+  const sortedOrders = sortOrders(orders ?? []);
+  const orderIds = sortedOrders.map((order) => order.id);
 
   const { data: items, error: itemsError } = await supabase
     .from("order_items")
@@ -48,5 +51,5 @@ export async function getOrdersWithItems(): Promise<OrdersWithItems> {
     }
   }
 
-  return { orders, itemsByOrderId, loadError: null };
+  return { orders: sortedOrders, itemsByOrderId, loadError: null };
 }

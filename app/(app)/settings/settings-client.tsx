@@ -22,16 +22,21 @@ import { LogoutButton } from "@/components/logout-button";
 import { useLocalDataStatus } from "@/components/local-data-provider";
 import { translateServerMessage } from "@/lib/i18n/server-messages";
 import { useTranslation } from "@/components/language-provider";
+import type { TranslationKey } from "@/lib/i18n";
 import { useOnlineStatus } from "@/components/offline-banner";
 import { db } from "@/lib/db/local-db";
 import { businessDayRange } from "@/lib/db/dates";
-import { usePrintPrefs } from "@/lib/db/hooks";
+import { useFailedSyncItems, usePrintPrefs } from "@/lib/db/hooks";
 import {
   DEVICE_CODE_KEY,
   setDeviceCode,
   setPrintPref,
   type PaperWidth,
 } from "@/lib/db/prefs";
+import {
+  dismissSyncQueueItem,
+  retrySyncQueueItem,
+} from "@/lib/db/sync";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatMoney } from "@/lib/orders/format";
@@ -187,6 +192,8 @@ function SyncSection() {
   const { t } = useTranslation();
   const { isOnline, isSyncing, pendingCount, lastSyncedAt, sync } =
     useLocalDataStatus();
+  const failedItems = useFailedSyncItems();
+  const [busyItemId, setBusyItemId] = useState<number | null>(null);
   const conflictedOrders = useLiveQuery(
     () => db.orders.filter((order) => order.token_conflict).toArray(),
     [],
@@ -269,6 +276,88 @@ function SyncSection() {
               </p>
             </div>
           </div>
+        </div>
+      ) : null}
+
+      {failedItems.length > 0 ? (
+        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3">
+          <div className="flex items-start gap-2">
+            <AlertCircle className="mt-0.5 size-4 shrink-0 text-red-600" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-red-800">
+                {t("settings.failedSyncItems", { count: failedItems.length })}
+              </p>
+              <p className="mt-1 text-xs font-semibold text-red-700">
+                {t("settings.failedSyncItemsHint")}
+              </p>
+            </div>
+          </div>
+
+          <ul className="mt-3 space-y-2">
+            {failedItems.map((item) => (
+              <li
+                key={item.id}
+                className="rounded-lg border border-red-100 bg-white px-3 py-2.5"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold tracking-wide text-stone-500 uppercase">
+                      {t(`sync.entity.${item.entity}` as TranslationKey)}
+                    </p>
+                    {item.error_message ? (
+                      <p className="mt-0.5 break-words text-xs font-semibold text-red-700">
+                        {item.error_message}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="flex shrink-0 gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={
+                        busyItemId !== null || !isOnline || isSyncing
+                      }
+                      onClick={async () => {
+                        if (item.id === undefined || busyItemId !== null) {
+                          return;
+                        }
+                        setBusyItemId(item.id);
+                        try {
+                          await retrySyncQueueItem(item.id);
+                        } finally {
+                          setBusyItemId(null);
+                        }
+                      }}
+                      className="h-9 rounded-lg border-red-200 bg-white px-3 text-xs font-bold text-red-700 hover:bg-red-50"
+                    >
+                      {t("sync.retry")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={busyItemId !== null}
+                      onClick={async () => {
+                        if (item.id === undefined || busyItemId !== null) {
+                          return;
+                        }
+                        setBusyItemId(item.id);
+                        try {
+                          await dismissSyncQueueItem(item.id);
+                        } finally {
+                          setBusyItemId(null);
+                        }
+                      }}
+                      className="h-9 rounded-lg border-stone-200 bg-white px-3 text-xs font-bold text-stone-600 hover:bg-stone-50"
+                    >
+                      {t("sync.dismiss")}
+                    </Button>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       ) : null}
 

@@ -37,7 +37,10 @@ export type LocalKv = {
 export const SYNC_FAILED_ATTEMPT_THRESHOLD = 5;
 
 export function isFailedSyncItem(item: SyncQueueItem) {
-  return (item.attempts ?? 0) >= SYNC_FAILED_ATTEMPT_THRESHOLD;
+  return (
+    item.permanent_failure === true ||
+    (item.attempts ?? 0) >= SYNC_FAILED_ATTEMPT_THRESHOLD
+  );
 }
 
 const DB_NAME = "jalebi-point";

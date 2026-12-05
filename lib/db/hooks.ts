@@ -2,7 +2,11 @@
 
 import { useLiveQuery } from "dexie-react-hooks";
 
-import { getLocalOrders } from "@/lib/orders/local";
+import {
+  getLocalOrders,
+  getLocalOrdersInRange,
+  type LocalOrders,
+} from "@/lib/orders/local";
 import type { Product } from "@/lib/supabase/database.types";
 
 import {
@@ -28,6 +32,22 @@ export function useLocalProducts(): Product[] | undefined {
 /** Recent cached orders, newest first, with their items. */
 export function useLocalOrders(limit = 50) {
   return useLiveQuery(() => getLocalOrders(limit), [limit]);
+}
+
+/** Total orders in the local cache, for empty-state decisions. */
+export function useLocalOrderCount(): number {
+  return useLiveQuery(() => db.orders.count(), [], 0) ?? 0;
+}
+
+/** Cached orders inside a YYYY-MM-DD business-date range, newest first. */
+export function useLocalOrdersInRange(
+  fromKey: string,
+  toKey: string,
+): LocalOrders | undefined {
+  return useLiveQuery(
+    () => getLocalOrdersInRange(fromKey, toKey),
+    [fromKey, toKey],
+  );
 }
 
 /** The single settings row, or undefined before the first sync. */
@@ -93,15 +113,20 @@ export function usePendingSyncOrderIds(): string[] {
   return usePendingSyncIds("orders");
 }
 
-/** Queue items that failed five or more pushes and need attention. */
-export function useFailedSyncCount(): number {
+/** Queue items that failed pushes and need attention. */
+export function useFailedSyncItems(): SyncQueueItem[] {
   return (
     useLiveQuery(async () => {
       const queued = await db.sync_queue.toArray();
 
-      return queued.filter(isFailedSyncItem).length;
-    }, []) ?? 0
+      return queued.filter(isFailedSyncItem);
+    }, []) ?? []
   );
+}
+
+/** Queue items that failed five or more pushes and need attention. */
+export function useFailedSyncCount(): number {
+  return useFailedSyncItems().length;
 }
 
 /**

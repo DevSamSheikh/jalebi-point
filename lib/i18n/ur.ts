@@ -212,9 +212,25 @@ export const ur: Record<TranslationKey, string> = {
   "orders.emptyHint":
     "پہلا ٹوکن ’ٹوکن بنائیں‘ سے بنائیں، وہ یہاں دکھائی دے گا۔",
   "orders.filterToday": "آج",
+  "orders.filterYesterday": "گزشتہ کل",
+  "orders.filterAll": "سبھی",
   "orders.filterPending": "زیرِ التوا",
   "orders.filterServed": "مکمل",
   "orders.filterCancelled": "منسوخ",
+  "orders.dateFilterAria": "تاریخ کے مطابق آرڈرز فلٹر کریں",
+  "orders.datePicker": "کاروباری دن منتخب کریں",
+  "orders.dateFrom": "تاریخ سے",
+  "orders.dateTo": "تاریخ تک",
+  "orders.applyRange": "لاگو کریں",
+  "orders.rangeToggle": "رینج",
+  "orders.businessDaysWindow": "کاروباری دن: {start} تا {end}",
+  "orders.notCachedOffline":
+    "یہ دن اس ڈیوائس پر محفوظ نہیں ہے۔ پرانے آرڈرز لوڈ کرنے کے لیے انٹرنیٹ سے جڑیں۔",
+  "orders.loadingOlder": "پرانے آرڈرز لوڈ ہو رہے ہیں…",
+  "orders.remoteError":
+    "پرانے آرڈرز لوڈ نہیں ہو سکے۔ کنکشن چیک کر کے دوبارہ کوشش کریں۔",
+  "orders.emptyAllTitle": "اس مدت میں کوئی آرڈر نہیں",
+  "orders.emptyAllHint": "دوسرا دن آزمائیں یا فلٹر صاف کریں۔",
   "orders.searchPlaceholder": "ٹوکن یا آئٹم تلاش کریں",
   "orders.searchAria": "ٹوکن یا مصنوعہ سے آرڈر تلاش کریں",
   "orders.filterAria": "آرڈرز فلٹر کریں",
@@ -423,6 +439,13 @@ export const ur: Record<TranslationKey, string> = {
   "closing.loadError":
     "اس دن کے اعداد لوڈ نہیں ہو سکے۔ دوبارہ کوشش کریں۔",
   "closing.savedFor": "{date} کی بندش محفوظ ہو گئی۔",
+  "closing.unsyncedOne":
+    "{count} آئٹم ابھی سِنک نہیں ہوا۔ بندش سے پہلے سِنک کریں۔",
+  "closing.unsyncedMany":
+    "{count} آئٹمز ابھی سِنک نہیں ہوئے۔ بندش سے پہلے سِنک کریں۔",
+  "closing.unsyncedConfirm":
+    "{count} آئٹمز ابھی بھی سِنک نہیں ہوئے۔ دن بند کیا جا سکتا ہے، لیکن یہ سِنک ہونے تک اسی ڈیوائس پر رہیں گے۔",
+  "closing.ackUnsynced": "میں سمجھتا ہوں — پھر بھی دن بند کریں",
 
   "print.customerCopy": "گاہک کی کاپی",
   "print.packingCopy": "پیکنگ کاپی",
@@ -515,6 +538,11 @@ export const ur: Record<TranslationKey, string> = {
   "sync.waiting": "سنک ہونے کا انتظار",
   "sync.failed": "کچھ تبدیلیاں سنک نہیں ہو سکیں۔ دوبارہ کوشش کے لیے Retry دبائیں۔",
   "sync.retry": "دوبارہ کوشش",
+  "sync.dismiss": "ہٹائیں",
+  "sync.entity.orders": "آرڈر",
+  "sync.entity.order_items": "آرڈر کی اشیاء",
+  "sync.entity.expenses": "خرچہ",
+  "sync.entity.daily_closings": "دن کی بندش",
   "sync.never": "ابھی تک سنک نہیں ہوا",
   "settings.syncTitle": "سِنک",
   "settings.syncHint":
@@ -525,6 +553,9 @@ export const ur: Record<TranslationKey, string> = {
   "settings.tokenConflictsHint": "کچھ آرڈرز میں ڈپلیکیٹ ٹوکن نمبر ہیں۔ یہ محفوظ ہو گئے لیکن جائزہ لینے کی ضرورت ہو سکتی ہے۔",
   "settings.staleSyncItems": "پرانے سنک آئٹمز: {count}",
   "settings.staleSyncItemsHint": "کچھ قطار میں موجود تبدیلیاں ایسے ڈیٹا کا حوالہ دیتی ہیں جو سرور پر اب موجود نہیں۔ انہیں صاف کرنے کی ضرورت ہو سکتی ہے۔",
+  "settings.failedSyncItems": "سِنک نہیں ہو سکے: {count}",
+  "settings.failedSyncItemsHint":
+    "یہ تبدیلیاں Supabase کو نہیں بھیجی جا سکیں۔ انہیں دوبارہ کوشش کریں، یا انتباہ روکنے کے لیے ہٹائیں۔",
   "settings.printTitle": "رسید پرنٹنگ",
   "settings.printHint": "اس ڈیوائس کے تھرمل پرنٹر کی ترتیبات۔",
   "settings.autoPrint": "خودکار پرنٹ",

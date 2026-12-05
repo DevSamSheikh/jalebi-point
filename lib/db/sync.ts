@@ -17,6 +17,7 @@ import {
   recentStartKey,
 } from "./dates";
 import { db, isFailedSyncItem, type SyncQueueItem } from "./local-db";
+import type { CachedOrder } from "@/lib/orders/sort";
 import {
   getDayCutoffTime,
   getDeviceCode,
@@ -211,7 +212,28 @@ async function pullFromSupabase() {
         const serverIds = new Set(orders.data.map((order) => order.id));
         const keepIds = new Set([...serverIds, ...pendingOrderIds]);
 
-        await db.orders.bulkPut(orders.data);
+        // The list sort must never move an existing card: keep the
+        // device-side creation stamp and sequence number this device
+        // recorded when the token was generated.
+        const localById = new Map(
+          (await db.orders.toArray()).map((order) => [
+            order.id,
+            order as CachedOrder,
+          ]),
+        );
+        await db.orders.bulkPut(
+          orders.data.map((row) => {
+            const local = localById.get(row.id);
+            if (!local) {
+              return row;
+            }
+            return {
+              ...row,
+              created_at: local.created_at,
+              sort_seq: local.sort_seq,
+            } as Order;
+          }),
+        );
         await db.orders.filter((order) => !keepIds.has(order.id)).delete();
         await db.order_items
           .filter((item) => !keepIds.has(item.order_id))
@@ -617,11 +639,31 @@ export async function retryFailedSyncs() {
 
   for (const item of failed) {
     if (item.id !== undefined) {
-      await db.sync_queue.update(item.id, { next_attempt_at: undefined });
+      await db.sync_queue.update(item.id, {
+        next_attempt_at: undefined,
+        permanent_failure: undefined,
+        error_message: undefined,
+      });
     }
   }
 
   await syncNow();
+}
+
+/** Retries one queued item right away, including permanent failures. */
+export async function retrySyncQueueItem(id: number) {
+  await db.sync_queue.update(id, {
+    next_attempt_at: undefined,
+    permanent_failure: undefined,
+    error_message: undefined,
+  });
+
+  await syncNow();
+}
+
+/** Drops one queued item without pushing it (the "Dismiss" action). */
+export async function dismissSyncQueueItem(id: number) {
+  await db.sync_queue.delete(id);
 }
 
 let syncTimer: number | null = null;

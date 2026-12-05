@@ -90,6 +90,12 @@ test.describe("closing", () => {
 
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toBeVisible();
+    // When changes are still waiting to sync, closing needs an explicit
+    // acknowledgement checkbox first.
+    const ackBox = dialog.getByRole("checkbox");
+    if (await ackBox.count()) {
+      await ackBox.check();
+    }
     await dialog
       .getByRole("button", { name: /^(close day|update closing)$/i })
       .click();
@@ -110,8 +116,13 @@ test.describe("closing", () => {
     await page
       .getByRole("button", { name: /update closing/i })
       .click();
-    await page
-      .getByRole("alertdialog")
+    const updateDialog = page.getByRole("alertdialog");
+    await expect(updateDialog).toBeVisible();
+    const updateAck = updateDialog.getByRole("checkbox");
+    if (await updateAck.count()) {
+      await updateAck.check();
+    }
+    await updateDialog
       .getByRole("button", { name: /update closing/i })
       .click();
     await expect(

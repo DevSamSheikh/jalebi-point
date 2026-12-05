@@ -532,16 +532,16 @@ export function RevenueClient({
 
   return (
     <article className="mx-auto w-full max-w-7xl" aria-busy={isLoading}>
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-100 px-3 py-1 text-[11px] font-bold tracking-[0.12em] text-orange-700 uppercase">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-100 px-3 py-1 text-[10px] font-bold tracking-[0.12em] text-orange-700 uppercase sm:text-[11px]">
             <span className="size-1.5 rounded-full bg-orange-500" />
             {t("revenue.badge")}
           </span>
-          <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-stone-900 sm:text-4xl lg:text-[2.75rem]">
+          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-stone-900 sm:mt-3 sm:text-3xl sm:text-4xl lg:text-[2.75rem]">
             {t("revenue.title")}
           </h1>
-          <p className="mt-2 max-w-2xl text-base leading-7 text-stone-600 sm:text-lg">
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-stone-600 sm:text-base sm:text-lg">
             {t("revenue.subtitle")}
           </p>
         </div>
@@ -551,7 +551,7 @@ export function RevenueClient({
         <div
           role="group"
           aria-label={t("revenue.periodAria")}
-          className="flex min-w-0 flex-1 gap-1 rounded-lg border border-orange-100 bg-white p-1 shadow-[0_16px_40px_-34px_rgba(124,45,18,0.5)]"
+          className="flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-lg border border-orange-100 bg-white p-1 shadow-[0_16px_40px_-34px_rgba(124,45,18,0.5)]"
         >
           {PERIODS.map((option) => {
             const isActive = period === option.id;
@@ -562,7 +562,7 @@ export function RevenueClient({
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => handlePeriodChange(option.id)}
-                className={`h-11 min-w-0 flex-1 rounded-md px-3 text-[13px] font-bold whitespace-nowrap transition-colors sm:text-sm ${
+                className={`h-11 min-w-0 flex-1 rounded-md px-2 text-[12px] font-bold whitespace-nowrap transition-colors sm:px-3 sm:text-[13px] sm:text-sm ${
                   isActive
                     ? "bg-orange-600 text-white shadow-lg shadow-orange-600/25"
                     : "text-stone-600 hover:bg-orange-50 hover:text-orange-700"
@@ -591,8 +591,8 @@ export function RevenueClient({
         </Button>
       </div>
 
-      <div className="mt-3 flex items-center gap-2 text-xs font-semibold text-stone-500">
-        <CalendarDays className="size-3.5" aria-hidden="true" />
+      <div className="mt-3 flex items-center gap-1.5 text-[11px] font-semibold text-stone-500 sm:gap-2 sm:text-xs">
+        <CalendarDays className="size-3 sm:size-3.5" aria-hidden="true" />
         <span>{rangeLabel}</span>
         {isLoading ? (
           <span className="text-orange-700">
@@ -602,14 +602,14 @@ export function RevenueClient({
       </div>
 
       {/* Summary */}
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
         {summaryCards.map((card) => {
           const Icon = card.icon;
 
           return (
             <div
               key={card.label}
-              className="rounded-xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-5"
+              className="rounded-xl border border-orange-100 bg-white p-3 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-4 lg:p-5"
             >
               <div className="flex items-center gap-2">
                 <span
@@ -622,7 +622,7 @@ export function RevenueClient({
                 </p>
               </div>
               <p
-                className={`mt-3 text-lg leading-tight font-extrabold tracking-tight break-words tabular-nums sm:text-2xl ${card.valueClass}`}
+                className={`mt-3 text-base leading-tight font-extrabold tracking-tight break-words tabular-nums sm:text-xl lg:text-2xl ${card.valueClass}`}
               >
                 {card.value}
               </p>
@@ -636,30 +636,30 @@ export function RevenueClient({
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         {/* Daily chart */}
-        <section className="rounded-xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6 lg:col-span-2">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+        <section className="rounded-xl border border-orange-100 bg-white p-3 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-4 lg:p-6 lg:col-span-2">
+          <div className="flex flex-wrap items-start justify-between gap-2 sm:gap-3">
             <div>
-              <h2 className="text-base font-bold text-stone-900 sm:text-lg">
+              <h2 className="text-sm font-bold text-stone-900 sm:text-base sm:text-lg">
                 {t("revenue.dailySales")}
               </h2>
-              <p className="mt-0.5 text-xs font-semibold text-stone-500 sm:text-sm">
+              <p className="mt-0.5 text-[11px] font-semibold text-stone-500 sm:text-xs sm:text-sm">
                 {t("revenue.salesVsExpenses", { range: rangeLabel })}
               </p>
             </div>
-            <div className="flex items-center gap-3 text-[11px] font-bold text-stone-600 sm:text-xs">
-              <span className="flex items-center gap-1.5">
-                <span className="size-2.5 rounded-full bg-orange-600" />
+            <div className="flex items-center gap-2 text-[10px] font-bold text-stone-600 sm:gap-3 sm:text-[11px] sm:text-xs">
+              <span className="flex items-center gap-1 sm:gap-1.5">
+                <span className="size-2 rounded-full bg-orange-600 sm:size-2.5" />
                 {t("revenue.sales")}
               </span>
-              <span className="flex items-center gap-1.5">
-                <span className="size-2.5 rounded-full bg-red-300" />
+              <span className="flex items-center gap-1 sm:gap-1.5">
+                <span className="size-2 rounded-full bg-red-300 sm:size-2.5" />
                 {t("revenue.expenses")}
               </span>
             </div>
           </div>
 
           {hasChartData ? (
-            <div className="mt-4 h-64 w-full sm:h-80">
+            <div className="mt-4 h-48 w-full sm:h-64 lg:h-80">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={dailySales}
@@ -712,7 +712,7 @@ export function RevenueClient({
               </ResponsiveContainer>
             </div>
           ) : (
-            <div className="mt-4 flex h-64 flex-col items-center justify-center rounded-xl border-2 border-dashed border-orange-100 bg-orange-50/30 px-4 text-center sm:h-80">
+            <div className="mt-4 flex h-48 flex-col items-center justify-center rounded-xl border-2 border-dashed border-orange-100 bg-orange-50/30 px-4 text-center sm:h-64 lg:h-80">
               <span className="flex size-12 items-center justify-center rounded-lg bg-white text-orange-600 ring-1 ring-orange-100">
                 <TrendingUp className="size-5" aria-hidden="true" />
               </span>
@@ -729,13 +729,13 @@ export function RevenueClient({
         </section>
 
         {/* Top products */}
-        <section className="rounded-xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
-          <h2 className="text-base font-bold text-stone-900 sm:text-lg">
+        <section className="rounded-xl border border-orange-100 bg-white p-3 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-4 lg:p-6">
+          <h2 className="text-sm font-bold text-stone-900 sm:text-base sm:text-lg">
             {t("revenue.topProducts")}
           </h2>
 
           {topProducts.length === 0 ? (
-            <div className="mt-4 flex h-56 flex-col items-center justify-center text-center">
+            <div className="mt-4 flex h-40 flex-col items-center justify-center text-center sm:h-48 lg:h-56">
               <span className="flex size-12 items-center justify-center rounded-lg bg-orange-50 text-orange-500">
                 <PackageOpen className="size-5" aria-hidden="true" />
               </span>
@@ -751,23 +751,23 @@ export function RevenueClient({
               {topProducts.map((product, index) => (
                 <li
                   key={product.productName}
-                  className="flex items-center gap-3 rounded-xl bg-orange-50 px-3 py-3"
+                  className="flex items-center gap-2 rounded-xl bg-orange-50 px-2 py-2 sm:gap-3 sm:px-3 sm:py-3"
                 >
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white text-orange-600 shadow-sm ring-1 ring-orange-100">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white text-orange-600 shadow-sm ring-1 ring-orange-100 sm:size-10">
                     {index === 0 ? (
-                      <Trophy className="size-5" aria-hidden="true" />
+                      <Trophy className="size-4 sm:size-5" aria-hidden="true" />
                     ) : (
-                      <span className="text-sm font-extrabold tabular-nums">
+                      <span className="text-xs font-extrabold tabular-nums sm:text-sm">
                         {index + 1}
                       </span>
                     )}
                   </span>
 
-                  <div className="flex min-w-0 flex-1 items-baseline gap-2">
-                    <p className="truncate text-[15px] font-bold text-stone-900">
+                  <div className="flex min-w-0 flex-1 items-baseline gap-1 sm:gap-2">
+                    <p className="truncate text-sm font-bold text-stone-900 sm:text-[15px]">
                       {product.productName}
                     </p>
-                    <span className="shrink-0 text-xs font-semibold text-stone-500">
+                    <span className="shrink-0 text-[10px] font-semibold text-stone-500 sm:text-xs">
                       {formatOrderItemQuantity(
                         product.quantitySold,
                         product.priceType,
@@ -776,7 +776,7 @@ export function RevenueClient({
                     </span>
                   </div>
 
-                  <p className="shrink-0 text-sm font-extrabold text-stone-900 tabular-nums">
+                  <p className="shrink-0 text-xs font-extrabold text-stone-900 tabular-nums sm:text-sm">
                     {formatMoney(product.revenue, currencySymbol)}
                   </p>
                 </li>
@@ -787,13 +787,13 @@ export function RevenueClient({
       </div>
 
       {/* Expenses */}
-      <section className="mt-4 rounded-xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
-        <div className="flex items-center justify-between gap-3">
+      <section className="mt-4 rounded-xl border border-orange-100 bg-white p-3 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-4 lg:p-6">
+        <div className="flex items-center justify-between gap-2 sm:gap-3">
           <div className="min-w-0">
-            <h2 className="text-base font-bold text-stone-900 sm:text-lg">
+            <h2 className="text-sm font-bold text-stone-900 sm:text-base sm:text-lg">
               {t("revenue.expenses")}
             </h2>
-            <p className="mt-0.5 text-xs font-semibold text-stone-500 sm:text-sm">
+            <p className="mt-0.5 text-[11px] font-semibold text-stone-500 sm:text-xs sm:text-sm">
               {expenses.length > 0
                 ? `${t(
                     expenses.length === 1
@@ -810,15 +810,15 @@ export function RevenueClient({
             type="button"
             onClick={openAddExpenseDialog}
             aria-label={t("revenue.add")}
-            className="h-11 shrink-0 gap-1.5 rounded-lg bg-orange-700 px-3.5 text-sm font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:px-4"
+            className="h-10 shrink-0 gap-1 rounded-lg bg-orange-700 px-3 text-xs font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:h-11 sm:gap-1.5 sm:px-4 sm:text-sm"
           >
-            <Plus className="size-4" aria-hidden="true" />
+            <Plus className="size-3.5 sm:size-4" aria-hidden="true" />
             <span className="hidden sm:inline">{t("revenue.add")}</span>
           </Button>
         </div>
 
         {expenses.length === 0 ? (
-          <div className="mt-4 flex h-32 flex-col items-center justify-center rounded-xl border-2 border-dashed border-orange-100 bg-orange-50/30 px-4 text-center">
+          <div className="mt-4 flex h-24 flex-col items-center justify-center rounded-xl border-2 border-dashed border-orange-100 bg-orange-50/30 px-4 text-center sm:h-32">
             <p className="text-sm font-bold text-stone-900">
               {t("revenue.noExpensesTitle")}
             </p>
@@ -831,17 +831,17 @@ export function RevenueClient({
             {expenses.map((expense) => (
               <li
                 key={expense.id}
-                className="flex flex-wrap items-center gap-2 rounded-xl border border-orange-100 bg-orange-50/40 p-2.5"
+                className="flex flex-wrap items-center gap-2 rounded-xl border border-orange-100 bg-orange-50/40 p-2 sm:p-2.5"
               >
-                <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white text-orange-700 ring-1 ring-orange-100">
-                    <Receipt className="size-4" aria-hidden="true" />
+                <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-orange-700 ring-1 ring-orange-100 sm:size-9">
+                    <Receipt className="size-3.5 sm:size-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-stone-900">
+                    <p className="truncate text-xs font-bold text-stone-900 sm:text-sm">
                       {expense.title}
                     </p>
-                    <p className="truncate text-[11px] font-semibold text-stone-500">
+                    <p className="truncate text-[10px] font-semibold text-stone-500 sm:text-[11px]">
                       {t(
                         CATEGORY_KEYS[
                           expense.category as keyof typeof CATEGORY_KEYS
@@ -850,7 +850,7 @@ export function RevenueClient({
                       · {formatDayLabel(expense.expense_date)}
                     </p>
                     {pendingExpenseIds.includes(expense.id) ? (
-                      <span className="mt-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold tracking-[0.06em] text-amber-800 uppercase">
+                      <span className="mt-1 inline-flex rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold tracking-[0.06em] text-amber-800 uppercase sm:px-2 sm:py-0.5 sm:text-[10px]">
                         {t("sync.waiting")}
                       </span>
                     ) : null}
@@ -858,7 +858,7 @@ export function RevenueClient({
                 </div>
 
                 <div className="ms-auto flex items-center gap-1">
-                  <p className="text-sm font-extrabold text-stone-900 tabular-nums">
+                  <p className="text-xs font-extrabold text-stone-900 tabular-nums sm:text-sm">
                     {formatMoney(expense.amount, currencySymbol)}
                   </p>
                   <Button
@@ -866,9 +866,9 @@ export function RevenueClient({
                     variant="ghost"
                     size="icon"
                     onClick={() => openEditExpenseDialog(expense)}
-                    className="rounded-xl text-stone-500 hover:bg-orange-100 hover:text-orange-700"
+                    className="rounded-lg text-stone-500 hover:bg-orange-100 hover:text-orange-700 sm:rounded-xl"
                   >
-                    <Pencil className="size-4" aria-hidden="true" />
+                    <Pencil className="size-3.5 sm:size-4" aria-hidden="true" />
                     <span className="sr-only">
                       {t("revenue.editExpenseAria", { title: expense.title })}
                     </span>
@@ -881,9 +881,9 @@ export function RevenueClient({
                       setDeleteError(null);
                       setDeleteTarget(expense);
                     }}
-                    className="rounded-xl text-stone-500 hover:bg-red-50 hover:text-red-700"
+                    className="rounded-lg text-stone-500 hover:bg-red-50 hover:text-red-700 sm:rounded-xl"
                   >
-                    <Trash2 className="size-4" aria-hidden="true" />
+                    <Trash2 className="size-3.5 sm:size-4" aria-hidden="true" />
                     <span className="sr-only">
                       {t("revenue.deleteExpenseAria", { title: expense.title })}
                     </span>

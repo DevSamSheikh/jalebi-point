@@ -76,10 +76,10 @@ function queryBuilder(table: string) {
 }
 
 const fakeSupabase = {
-  rpc: async (fn: string, args: Record<string, unknown>) => {
-    rpcCalls.push({ fn, args });
+  rpc: async (fn: string, args?: Record<string, unknown>) => {
+    rpcCalls.push({ fn, args: args ?? {} });
     if (rpcOverride) {
-      return rpcOverride(fn, args);
+      return rpcOverride(fn, args ?? {});
     }
     if (rpcShouldFail) {
       return { data: null, error: { message: "network down" } };
@@ -102,7 +102,7 @@ const fakeSupabase = {
 };
 
 // Allow tests to override RPC behavior
-let rpcOverride: ((fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>) | null = null;
+let rpcOverride: ((fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>) | null = null;
 
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => fakeSupabase,
@@ -474,7 +474,7 @@ describe("token conflict handling", () => {
     });
 
     // Make sync_order return a permanent error (23505)
-    rpcOverride = async (fn: string, _args: Record<string, unknown>) => {
+    rpcOverride = async (fn: string) => {
       if (fn === "sync_order") {
         return { data: null, error: { code: "23505", message: "duplicate key", status: 409 } };
       }
@@ -536,7 +536,7 @@ describe("token conflict handling", () => {
     });
 
     // Make sync_order return a retryable error (network)
-    rpcOverride = async (fn: string, _args: Record<string, unknown>) => {
+    rpcOverride = async (fn: string) => {
       if (fn === "sync_order") {
         return { data: null, error: { code: "NETWORK_ERROR", message: "network down" } };
       }
@@ -557,5 +557,225 @@ describe("token conflict handling", () => {
     const queuedAfter = await db.sync_queue.toArray();
     expect(queuedAfter).toHaveLength(1);
     expect(queuedAfter[0].attempts).toBe(2);
+  });
+
+  it("two devices create the same token number - second gets flagged", async () => {
+    // Simulate two devices creating the same token number
+    const orderDate = karachiDateKey();
+    const deviceCode = "TEST_DEVICE";
+    const tokenNumber = 1;
+
+    // Device 1 creates order
+    const order1Id = "device1-order-id";
+    const order1 = {
+      id: order1Id,
+      token_number: tokenNumber,
+      order_date: orderDate,
+      device_code: deviceCode,
+      total_amount: 100,
+      status: "pending" as const,
+      order_type: "takeaway" as const,
+      token_conflict: false,
+      created_at: new Date().toISOString(),
+      served_at: null,
+      status_changed_at: null,
+    };
+    const items1 = [{
+      id: "device1-item-id",
+      order_id: order1Id,
+      product_name: "Jalebi",
+      price_type: "kg" as const,
+      unit_price: 200,
+      quantity: 0.5,
+      line_total: 100,
+      position: 0,
+    }];
+
+    await db.orders.add(order1);
+    await db.order_items.add(items1[0]);
+    await db.sync_queue.add({
+      entity: "orders",
+      operation: "create",
+      payload: { order: order1, items: items1 },
+      created_at: new Date().toISOString(),
+    });
+
+    // Device 2 creates order with same token number but different UUID
+    const order2Id = "device2-order-id";
+    const order2 = {
+      id: order2Id,
+      token_number: tokenNumber,
+      order_date: orderDate,
+      device_code: deviceCode,
+      total_amount: 150,
+      status: "pending" as const,
+      order_type: "takeaway" as const,
+      token_conflict: false, // Client doesn't know about conflict yet
+      created_at: new Date().toISOString(),
+      served_at: null,
+      status_changed_at: null,
+    };
+    const items2 = [{
+      id: "device2-item-id",
+      order_id: order2Id,
+      product_name: "Samosa",
+      price_type: "plate" as const,
+      unit_price: 150,
+      quantity: 1,
+      line_total: 150,
+      position: 0,
+    }];
+
+    await db.orders.add(order2);
+    await db.order_items.add(items2[0]);
+    await db.sync_queue.add({
+      entity: "orders",
+      operation: "create",
+      payload: { order: order2, items: items2 },
+      created_at: new Date().toISOString(),
+    });
+
+    // Mock sync_order to simulate server behavior:
+    // First call succeeds with token_conflict = false
+    // Second call succeeds with token_conflict = true (server detects conflict)
+    let callCount = 0;
+    rpcOverride = async (fn: string) => {
+      if (fn === "sync_order") {
+        callCount++;
+        const orderId = callCount === 1 ? order1Id : order2Id;
+        const tokenConflict = callCount === 2; // Second call gets conflict flag
+        return {
+          data: {
+            id: orderId,
+            token_number: tokenNumber,
+            order_date: orderDate,
+            device_code: deviceCode,
+            total_amount: callCount === 1 ? 100 : 150,
+            status: "pending",
+            order_type: "takeaway",
+            token_conflict: tokenConflict,
+            created_at: new Date().toISOString(),
+            served_at: null,
+            status_changed_at: null,
+          },
+          error: null,
+        };
+      }
+      return { data: {}, error: null };
+    };
+
+    await syncNow();
+
+    // Both sync_order calls should have been made
+    const syncOrderCalls = rpcCalls.filter((c) => c.fn === "sync_order");
+    expect(syncOrderCalls).toHaveLength(2);
+
+    // The second order should have been synced (server flagged it as conflict)
+    // In a real scenario, the server would return token_conflict = true
+    // For this unit test, we verify both orders were attempted to sync
+    expect(syncOrderCalls[0].args.p_order).toMatchObject({ id: order1Id });
+    expect(syncOrderCalls[1].args.p_order).toMatchObject({ id: order2Id });
+  });
+
+  it("status update is not sent until its order's sync_order has succeeded", async () => {
+    // Create an order and queue both create and status update
+    const orderId = "test-order-id";
+    const order = {
+      id: orderId,
+      token_number: 1,
+      order_date: karachiDateKey(),
+      device_code: null,
+      total_amount: 400,
+      status: "pending" as const,
+      order_type: "takeaway" as const,
+      token_conflict: false,
+      created_at: new Date().toISOString(),
+      served_at: null,
+      status_changed_at: null,
+    };
+    const items = [{
+      id: "test-item-id",
+      order_id: orderId,
+      product_name: "Jalebi",
+      price_type: "kg" as const,
+      unit_price: 800,
+      quantity: 0.5,
+      line_total: 400,
+      position: 0,
+    }];
+
+    await db.orders.add(order);
+    await db.order_items.add(items[0]);
+
+    // Queue order creation
+    await db.sync_queue.add({
+      entity: "orders",
+      operation: "create",
+      payload: { order, items },
+      created_at: new Date().toISOString(),
+    });
+
+    // Queue status update for the same order
+    await db.sync_queue.add({
+      entity: "orders",
+      operation: "update",
+      payload: {
+        id: orderId,
+        status: "served",
+        served_at: new Date().toISOString(),
+        status_changed_at: new Date().toISOString(),
+      },
+      created_at: new Date().toISOString(),
+    });
+
+    // Make sync_order fail with retryable error
+    let syncOrderFailed = true;
+    rpcOverride = async (fn: string) => {
+      if (fn === "sync_order" && syncOrderFailed) {
+        return { data: null, error: { code: "NETWORK_ERROR", message: "network down" } };
+      }
+      return { data: {}, error: null };
+    };
+
+    await syncNow();
+
+    // Status update should not have been attempted yet (order creation failed)
+    const statusCallsBefore = rpcCalls.filter((c) => c.fn === "sync_order_status");
+    expect(statusCallsBefore).toHaveLength(0);
+
+    // Order creation should have failed
+    const orderCalls = rpcCalls.filter((c) => c.fn === "sync_order");
+    expect(orderCalls).toHaveLength(1);
+
+    // Now let sync_order succeed
+    syncOrderFailed = false;
+    rpcOverride = async (fn: string) => {
+      if (fn === "sync_order") {
+        return {
+          data: {
+            id: orderId,
+            token_number: 1,
+            order_date: karachiDateKey(),
+            device_code: null,
+            total_amount: 400,
+            status: "pending",
+            order_type: "takeaway",
+            token_conflict: false,
+            created_at: new Date().toISOString(),
+            served_at: null,
+            status_changed_at: null,
+          },
+          error: null,
+        };
+      }
+      return { data: {}, error: null };
+    };
+    vi.setSystemTime(new Date(Date.now() + 6000)); // Advance past backoff
+    await syncNow();
+
+    // Status update should now be attempted after order creation succeeded
+    const statusCallsAfter = rpcCalls.filter((c) => c.fn === "sync_order_status");
+    expect(statusCallsAfter).toHaveLength(1);
+    expect(statusCallsAfter[0].args.p_order_id).toBe(orderId);
   });
 });

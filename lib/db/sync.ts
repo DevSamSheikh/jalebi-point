@@ -434,6 +434,9 @@ async function pushQueue() {
           });
           throw error;
         }
+
+        // Remove from pending creates so status updates can proceed
+        pendingOrderCreates.delete(payload.order.id);
       } else if (item.entity === "orders" && item.operation === "update") {
         const payload = item.payload as {
           id?: string;

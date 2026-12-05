@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { login } from "./helpers";
 
 // This test requires the token_conflict migrations to be applied to the test Supabase project.
-// Skip for now until migrations are applied.
+// Apply migrations 20261205170000, 20261205180000, and 20261205190000 before running.
 test.describe.skip("token conflict", () => {
   test("two devices with same token number sync without losing sales", async ({
     browser,

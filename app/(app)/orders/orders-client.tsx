@@ -101,8 +101,6 @@ export function OrdersClient({
   const [actionError, setActionError] = useState<string | null>(null);
   const pendingSyncOrderIds = usePendingSyncOrderIds();
 
-  const todayKey = useMemo(() => karachiDateKey(), []);
-
   const pendingOrderIdSet = useMemo(
     () => new Set(pendingSyncOrderIds),
     [pendingSyncOrderIds],
@@ -110,6 +108,9 @@ export function OrdersClient({
 
   const visibleOrders = useMemo(() => {
     const search = query.trim().toLowerCase();
+    // Read the Karachi date inside the memo so an always-open PWA rolls over
+    // to the new day on the next data refresh instead of pinning midnight.
+    const todayKey = karachiDateKey();
 
     return orders.filter((order) => {
       const matchesFilter =
@@ -141,7 +142,7 @@ export function OrdersClient({
         item.product_name.toLowerCase().includes(search),
       );
     });
-  }, [orders, itemsByOrderId, filter, query, todayKey, tokenPrefix]);
+  }, [orders, itemsByOrderId, filter, query, tokenPrefix]);
 
   const selectedOrder = orders.find((order) => order.id === selectedOrderId);
   const selectedItems = selectedOrderId ? itemsByOrderId[selectedOrderId] ?? [] : [];

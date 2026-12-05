@@ -9,6 +9,7 @@ import {
   Languages,
   Loader2,
   LogOut,
+  RefreshCw,
   Save,
   Smartphone,
   Store,
@@ -17,6 +18,7 @@ import {
 
 import { LanguageToggle } from "@/components/language-toggle";
 import { LogoutButton } from "@/components/logout-button";
+import { useLocalDataStatus } from "@/components/local-data-provider";
 import { defaultShopSettings } from "@/components/shop-settings-provider";
 import { translateServerMessage } from "@/lib/i18n/server-messages";
 import { useTranslation } from "@/components/language-provider";
@@ -143,6 +145,62 @@ function DeviceCodeSection({ initialCode }: { initialCode: string }) {
           </Button>
         </div>
       </form>
+    </section>
+  );
+}
+
+function SyncSection() {
+  const { t } = useTranslation();
+  const { isOnline, isSyncing, pendingCount, lastSyncedAt, sync } =
+    useLocalDataStatus();
+
+  const pendingLabel = t(
+    pendingCount === 1 ? "sync.pendingOne" : "sync.pendingMany",
+    { count: pendingCount },
+  );
+  const lastSyncLabel = lastSyncedAt
+    ? t("sync.lastSynced", {
+        time: lastSyncedAt.toLocaleTimeString("en-PK", {
+          hour: "numeric",
+          minute: "2-digit",
+        }),
+      })
+    : t("sync.never");
+
+  return (
+    <section className="rounded-xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
+      <div className="flex items-center gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-700">
+          <RefreshCw className="size-5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-base font-bold text-stone-900 sm:text-lg">
+            {t("settings.syncTitle")}
+          </h2>
+          <p className="text-xs font-semibold text-stone-500 sm:text-sm">
+            {t("settings.syncHint")}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm font-semibold text-stone-600">
+          {pendingLabel} · {lastSyncLabel}
+        </p>
+        <Button
+          type="button"
+          onClick={sync}
+          disabled={!isOnline || isSyncing}
+          className="h-12 w-full gap-2 rounded-lg bg-orange-700 px-4 text-sm font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:w-auto"
+        >
+          {isSyncing ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <RefreshCw className="size-4" aria-hidden="true" />
+          )}
+          {isSyncing ? t("settings.syncing") : t("settings.syncNow")}
+        </Button>
+      </div>
     </section>
   );
 }
@@ -478,6 +536,9 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
             initialCode={deviceCodeValue}
           />
         ) : null}
+
+        {/* Sync status and manual refresh */}
+        <SyncSection />
 
         {/* Password */}
         <section className="rounded-xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">

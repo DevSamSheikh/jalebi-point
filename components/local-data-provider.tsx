@@ -13,6 +13,7 @@ import {
 
 import { useOnlineStatus } from "@/components/offline-banner";
 import { useFailedSyncCount, usePendingSyncCount } from "@/lib/db/hooks";
+import { createClient } from "@/lib/supabase/client";
 import {
   retryFailedSyncs,
   subscribeToRealtime,
@@ -119,6 +120,11 @@ export function LocalDataProvider({ children }: { children: ReactNode }) {
 
     const onOnline = () => {
       if (navigator.onLine) {
+        // Pick up a fresh session token as soon as the network is back; the
+        // stored refresh token is reused so the cashier never re-logs in.
+        void createClient()
+          .auth.refreshSession()
+          .catch(() => {});
         sync();
       }
     };

@@ -2,8 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { Noto_Sans_Arabic, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-import { PwaRegister } from "@/components/pwa-register";
-
 const plusJakartaSans = Plus_Jakarta_Sans({
   variable: "--font-plus-jakarta",
   subsets: ["latin"],
@@ -58,10 +56,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       data-scroll-behavior="smooth"
       className={`${plusJakartaSans.variable} ${notoSansArabic.variable} h-full antialiased`}
     >
-      <body className="min-h-full">
-        {children}
-        <PwaRegister />
-      </body>
+      <body className="min-h-full">{children}</body>
     </html>
   );
 }

@@ -15,13 +15,30 @@ export type LocalOrders = {
   itemsByOrderId: Record<string, OrderItem[]>;
 };
 
-/** The most recent cached orders, newest first, with their items. */
+/**
+ * The most recent cached orders, newest first, with their items. Today's
+ * orders and every pending order are always included, even when they fall
+ * outside the recent window, so the Orders page never hides an open token.
+ */
 export async function getLocalOrders(limit = 50): Promise<LocalOrders> {
-  const orders = await db.orders
-    .orderBy("created_at")
-    .reverse()
-    .limit(limit)
-    .toArray();
+  const todayKey = karachiDateKey();
+
+  const [recent, today, pending] = await Promise.all([
+    db.orders.orderBy("created_at").reverse().limit(limit).toArray(),
+    db.orders.where("order_date").equals(todayKey).toArray(),
+    db.orders.where("status").equals("pending").toArray(),
+  ]);
+
+  const seen = new Set<string>();
+  const orders = [...recent, ...today, ...pending]
+    .filter((order) => {
+      if (seen.has(order.id)) {
+        return false;
+      }
+      seen.add(order.id);
+      return true;
+    })
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
 
   const itemsByOrderId: Record<string, OrderItem[]> = {};
 

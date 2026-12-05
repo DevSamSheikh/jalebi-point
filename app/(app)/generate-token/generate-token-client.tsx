@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 
 import { useTranslation } from "@/components/language-provider";
-import { useOnlineStatus } from "@/components/offline-banner";
 import {
   formatTokenNumber,
   useShopSettings,
@@ -105,7 +104,6 @@ export function GenerateTokenClient({
 }: GenerateTokenClientProps) {
   const { language, t } = useTranslation();
   const { currencySymbol } = useShopSettings();
-  const isOnline = useOnlineStatus();
   const [view, setView] = useState<ViewState>("grid");
   const [lines, setLines] = useState<TokenLine[]>([]);
   const [pickerId, setPickerId] = useState<{ product: Product; lineId: string | null } | null>(null);
@@ -707,7 +705,7 @@ export function GenerateTokenClient({
             </span>
             <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold whitespace-nowrap sm:gap-2 sm:text-base">
               <Ticket className="size-5" />
-              {isOnline ? t("token.generate") : t("token.viewOrder")}
+              {t("token.generate")}
               <ChevronUp className="size-5" />
             </span>
           </button>

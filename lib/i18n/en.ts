@@ -100,7 +100,6 @@ export const en = {
   "token.noProductsHint":
     "Go to Products and activate at least one item to start generating tokens.",
   "token.generate": "Generate token",
-  "token.viewOrder": "View order",
   "token.itemCountOne": "{count} item",
   "token.itemCountMany": "{count} items",
   "token.total": "Total",
@@ -508,6 +507,13 @@ export const en = {
   "sync.waiting": "Waiting to sync",
   "sync.failed": "Some changes failed to sync. Tap Retry to try again.",
   "sync.retry": "Retry",
+  "sync.never": "Not synced yet",
+  "settings.syncTitle": "Sync",
+  "settings.syncHint":
+    "Offline changes are saved on this device and sent when you are back online.",
+  "settings.syncNow": "Sync now",
+  "settings.syncing": "Syncing…",
+  "update.available": "Update available, tap to refresh",
   "order.orderType": "Order type",
   "order.dineIn": "Dine in",
   "order.takeaway": "Take away",

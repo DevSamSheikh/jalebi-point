@@ -101,7 +101,6 @@ export const ur: Record<TranslationKey, string> = {
   "token.noProductsHint":
     "ٹوکن بنانے کے لیے مصنوعات میں جا کر کم از کم ایک آئٹم فعال کریں۔",
   "token.generate": "ٹوکن بنائیں",
-  "token.viewOrder": "آرڈر دیکھیں",
   "token.itemCountOne": "{count} آئٹم",
   "token.itemCountMany": "{count} آئٹمز",
   "token.total": "کل",
@@ -507,6 +506,13 @@ export const ur: Record<TranslationKey, string> = {
   "sync.waiting": "سنک ہونے کا انتظار",
   "sync.failed": "کچھ تبدیلیاں سنک نہیں ہو سکیں۔ دوبارہ کوشش کے لیے Retry دبائیں۔",
   "sync.retry": "دوبارہ کوشش",
+  "sync.never": "ابھی تک سنک نہیں ہوا",
+  "settings.syncTitle": "سِنک",
+  "settings.syncHint":
+    "آف لائن تبدیلیاں اس ڈیوائس پر محفوظ رہتی ہیں اور آن لائن ہونے پر بھیج دی جاتی ہیں۔",
+  "settings.syncNow": "ابھی سِنک کریں",
+  "settings.syncing": "سِنک ہو رہا ہے…",
+  "update.available": "نیا ورژن دستیاب ہے، تازہ کرنے کے لیے دبائیں",
   "order.orderType": "آرڈر کی قسم",
   "order.dineIn": "یہیں کھائیں",
   "order.takeaway": "پارسل",

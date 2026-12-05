@@ -809,6 +809,7 @@ export function RevenueClient({
           <Button
             type="button"
             onClick={openAddExpenseDialog}
+            aria-label={t("revenue.add")}
             className="h-11 shrink-0 gap-1.5 rounded-lg bg-orange-700 px-3.5 text-sm font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:px-4"
           >
             <Plus className="size-4" aria-hidden="true" />

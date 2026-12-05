@@ -7,6 +7,7 @@ import { useTranslation } from "@/components/language-provider";
 import { useShopSettings } from "@/components/shop-settings-provider";
 import { formatMoney, formatWeight, round3, roundMoney } from "@/lib/orders/format";
 import { productDisplayName } from "@/lib/products/format";
+import { rupeesToGrams } from "./cart-utils";
 import type { OrderMode } from "./cart-utils";
 import type { Product } from "@/lib/supabase/database.types";
 
@@ -73,7 +74,7 @@ export function QuantityPicker({
     if (kind === "amount") {
       setMode("rupees");
       setAmount(value);
-      setWeightGrams(round3((value / product.price) * 1000));
+      setWeightGrams(rupeesToGrams(value, product.price));
     } else {
       setMode("kg");
       setAmount(0);
@@ -98,7 +99,7 @@ export function QuantityPicker({
     if (mode === "rupees") {
       // Amount mode: store amount, calculate weight
       setAmount(n);
-      setWeightGrams(round3((n / product.price) * 1000));
+      setWeightGrams(rupeesToGrams(n, product.price));
     } else {
       // Weight mode: input is kg, store grams
       setAmount(0);

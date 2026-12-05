@@ -29,6 +29,13 @@ export type LocalKv = {
   value: unknown;
 };
 
+/** Failed pushes reaching this many attempts raise the sync warning. */
+export const SYNC_FAILED_ATTEMPT_THRESHOLD = 5;
+
+export function isFailedSyncItem(item: SyncQueueItem) {
+  return (item.attempts ?? 0) >= SYNC_FAILED_ATTEMPT_THRESHOLD;
+}
+
 const DB_NAME = "jalebi-point";
 
 class JalebiDatabase extends Dexie {

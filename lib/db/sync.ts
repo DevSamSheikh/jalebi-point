@@ -12,7 +12,7 @@ import type {
 } from "@/lib/supabase/database.types";
 
 import { karachiDateKey, recentStartKey } from "./dates";
-import { db, type SyncQueueItem } from "./local-db";
+import { db, isFailedSyncItem, type SyncQueueItem } from "./local-db";
 import { getDeviceCode, tokenCounterKey } from "./prefs";
 
 /** The row id a queued write refers to, across payload shapes. */
@@ -418,13 +418,11 @@ export function syncNow() {
 }
 
 /**
- * Clears the backoff on items that failed more than five times and pushes
+ * Clears the backoff on items that failed five or more times and pushes
  * the queue again right away.
  */
 export async function retryFailedSyncs() {
-  const failed = await db.sync_queue
-    .filter((item) => (item.attempts ?? 0) > 5)
-    .toArray();
+  const failed = await db.sync_queue.filter(isFailedSyncItem).toArray();
 
   for (const item of failed) {
     if (item.id !== undefined) {

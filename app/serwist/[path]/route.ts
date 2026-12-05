@@ -50,7 +50,9 @@ export const {
   // ".next/static/media" that the default patterns miss.
   globPatterns: [".next/static/**/*", "public/**/*"],
   additionalPrecacheEntries: [
-    { url: "/offline.html", revision },
+    // "/offline.html" is intentionally absent: "public/**/*" already
+    // precaches it, and a second entry with a different revision makes the
+    // service worker fail to install (add-to-cache-list-conflicting-entries).
     { url: "/manifest.webmanifest", revision },
     ...APP_PAGES.map((url) => ({ url, revision })),
   ],

@@ -10,7 +10,7 @@ import {
   PRINT_PREFS_KEY,
   type PrintPrefs,
 } from "./prefs";
-import { db, type SyncQueueItem } from "./local-db";
+import { db, isFailedSyncItem, type SyncQueueItem } from "./local-db";
 
 /** All products, active first, in the same order the pages show them. */
 export function useLocalProducts(): Product[] | undefined {
@@ -93,13 +93,13 @@ export function usePendingSyncOrderIds(): string[] {
   return usePendingSyncIds("orders");
 }
 
-/** Queue items that failed more than five pushes and need attention. */
+/** Queue items that failed five or more pushes and need attention. */
 export function useFailedSyncCount(): number {
   return (
     useLiveQuery(async () => {
       const queued = await db.sync_queue.toArray();
 
-      return queued.filter((item) => (item.attempts ?? 0) > 5).length;
+      return queued.filter(isFailedSyncItem).length;
     }, []) ?? 0
   );
 }

@@ -48,4 +48,12 @@ export const packPrice = (line: TokenLine) => {
 
 export const lineTotal = (line: TokenLine) => roundMoney(packPrice(line) * line.quantity);
 
+/** Grams of a per-kg product that a rupee amount buys at the given price. */
+export const rupeesToGrams = (amount: number, pricePerKg: number) =>
+  pricePerKg > 0 ? round3((amount / pricePerKg) * 1000) : 0;
+
+/** Whole-rupee price of a weight in grams at a per-kg price. */
+export const gramsToRupees = (weightGrams: number, pricePerKg: number) =>
+  roundMoney((weightGrams / 1000) * pricePerKg);
+
 export { formatMoney, round3 };

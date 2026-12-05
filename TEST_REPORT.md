@@ -1,0 +1,149 @@
+# QA Test Report — Jalebi Point
+
+Date: 2026-12-05
+Scope: full application audit — static checks, unit tests, E2E tests,
+security/DB review, PWA audit. No new features were added; fixes are the
+smallest possible changes.
+
+## Environment
+
+- Tests ran against the Supabase project configured in `.env.test`
+  (gitignored). **Note:** the credentials supplied for `.env.test`
+  point at the same Supabase project as `.env.local`, so E2E orders,
+  expenses, products and one daily closing were written to that project's
+  data. Treat that data as test data or reset it.
+- E2E: Playwright, `mobile-chromium` project, 390×844 viewport (Pixel 7
+  profile), app built with `.env.test` and served on `http://localhost:3100`
+  via `scripts/e2e-server.mjs`.
+- Migrations verified on a throwaway Postgres 16 Docker container with the
+  `anon`, `authenticated` and `service_role` roles pre-created.
+
+## Phase 1 — Static checks
+
+| Check | Result |
+| --- | --- |
+| `tsc --noEmit` | Pass |
+| `eslint` | Pass (0 errors; pre-existing warnings cleaned up) |
+| `next build` | Pass |
+| Migrations on empty DB | All 9 migrations apply cleanly in order |
+
+## Phase 2 — Unit tests (Vitest + fake-indexeddb)
+
+50 tests, 6 files — all passing (`npm run test:unit`).
+
+- `tests/unit/cart-utils.test.ts` — Rs↔kg conversion, rounding, line totals.
+- `tests/unit/local-orders.test.ts` — token counter restarts at 1 in
+  Asia/Karachi (verified across simulated midnight), concurrent creation
+  never reuses a number, reconciliation with the highest server token for
+  today + device, transaction safety.
+- `tests/unit/sync.test.ts` — queue ordering, retry backoff, idempotent
+  `sync_order` (no duplicate orders on double-sync), failure-warning
+  threshold, server-token reconciliation.
+- `tests/unit/revenue-closing.test.ts` — cancelled orders excluded,
+  expenses subtracted, Expected Cash and Difference math.
+- `tests/unit/expenses.test.ts` — expense create/update/delete queueing.
+- `tests/unit/i18n.test.ts` — `en`/`ur` dictionaries have identical keys
+  (454 each), no empty values.
+
+## Phase 3 — E2E tests (Playwright, mobile viewport)
+
+19 tests — all passing (`npm run test:e2e`).
+
+- `e2e/auth.spec.ts` — logged-out redirects, wrong-password error,
+  login/logout.
+- `e2e/products.spec.ts` — add/edit/deactivate/delete for Per Kg and
+  Per Plate products.
+- `e2e/token.spec.ts` — quick amount, quick weight, custom amount, plates;
+  order summary total; both receipts render, Customer Copy shows prices +
+  "PAID", Packing Copy shows no prices.
+- `e2e/orders.spec.ts` — search by product name and token number, status
+  filter chips, Mark as Served, Cancel (confirm dialog), Reprint.
+- `e2e/expenses.spec.ts` — add/edit/delete; revenue numbers update.
+- `e2e/closing.spec.ts` — close day, Expected Cash/Difference "Matches",
+  re-close update shows "Extra", exactly one closing record per date.
+- `e2e/language.spec.ts` — Urdu switch: `dir="rtl"`, Urdu font, no missing
+  translation keys on any page, layout intact; switch back to English.
+- `e2e/offline.spec.ts` — offline token creation ×2, Mark as Served,
+  expense add, reload while offline (service worker serves the app), then
+  online sync with no duplicate tokens.
+
+## Phase 4 — Security & database review
+
+- **RLS:** enabled on all 6 tables (`products`, `orders`, `order_items`,
+  `expenses`, `settings`, `daily_closings`), each with a single
+  `to authenticated` manage policy. No `anon`/`public` policies exist, so
+  the anon key cannot read or write anything.
+- **Service role:** `SERVICE_ROLE` key is not referenced anywhere in
+  client code (`app/`, `components/`, `lib/`). Server-side Supabase usage
+  only.
+- **RPC functions:** `sync_order`, `sync_order_status` and the token
+  counter function are `security invoker` with `set search_path = ''`
+  (no search-path hijack), take typed parameters (jsonb validated in
+  function body — no dynamic SQL, so no injection surface), and have
+  `execute` revoked from `public`, granted only to `authenticated` /
+  `service_role`.
+- **Constraints:** `unique (closing_date)` enforces one closing per day;
+  `unique nulls not distinct (order_date, device_code, token_number)`
+  enforces token uniqueness per day+device; `products.name` unique.
+
+## Phase 5 — PWA audit
+
+- **Manifest:** valid — name, short_name, `start_url=/generate-token`,
+  `display=standalone`, portrait, theme/background colours, icons 192 /
+  512 / maskable-512 / apple-touch-icon all return 200.
+- **Fonts:** Plus Jakarta Sans + Noto Sans Arabic (Urdu) are self-hosted
+  via `next/font` under `.next/static/media` and are inside the precache
+  glob.
+- **Service worker:** precaches build assets, all app pages, the manifest,
+  icons, fonts, and `/offline.html`; document navigations fall back to
+  `/offline.html`; `skipWaiting:false` so updates wait for the user
+  (update banner calls `messageSkipWaiting`).
+- **Offline behaviour:** verified end-to-end by `e2e/offline.spec.ts` —
+  tokens, status changes and expenses queue in IndexedDB and sync on
+  reconnect with no duplicates.
+- **Lighthouse:** not run (no Lighthouse install); the functional offline
+  and installability checks above were verified directly instead.
+
+## Bugs found and fixed
+
+| # | Bug | File(s) | Fix |
+| --- | --- | --- | --- |
+| 1 | **Service worker never installed** — `/offline.html` was precached twice with different revisions (`public/**/*` glob + `additionalPrecacheEntries`), causing `add-to-cache-list-conflicting-entries`. Offline mode, PWA install and the update banner were all dead. | `app/serwist/[path]/route.ts` | Removed the duplicate `additionalPrecacheEntries` entry; `/offline.html` is still precached via `public/**/*` with a content-hash revision. Verified: SW now installs, E2E offline test passes. |
+| 2 | **Cancelled orders could become "served" via sync** — `sync_order_status` only protected already-served orders; a queued status change with a newer timestamp could resurrect a cancelled order. | `supabase/migrations/20261205140000_sync_order_status_terminal_states.sql` (new) | Cancelled is now terminal like served; terminal states never change regardless of timestamp. Newer-timestamp-wins rule kept for non-terminal transitions. |
+| 3 | **Sync-failure warning off-by-one** — warning state required `> 5` failed attempts, so it only appeared on the 6th failure instead of after 5. | `lib/db/sync.ts`, `lib/db/local-db.ts` (`isFailedSyncItem` helper shared with `hooks.ts`) | Threshold changed to `>= 5`. |
+| 4 | **Unnamed "Add" expense button on mobile** — the label is `hidden sm:inline`, leaving an icon-only button with no accessible name on phones. | `app/(app)/revenue/revenue-client.tsx` | Added `aria-label={t("revenue.add")}`. |
+
+Refactors made only to enable testing (no behaviour change):
+`amountToWeightGrams`/`weightGramsToAmount` extracted to
+`components/token/cart-utils.ts` (imported by the quantity picker).
+
+## Bugs found but not fixed
+
+- **`npm audit`: 3 vulnerabilities** in the Vitest dependency chain
+  (`vitest` → `@vitest/mocker`, `tinypool`; 1 moderate, 2 critical).
+  Dev-only tooling, not shipped to the browser or server runtime. Fix
+  requires upgrading to `vitest@5` (breaking); left as-is — recommend
+  planning the upgrade separately.
+- **Test data accumulates in Supabase** — E2E creates real orders,
+  expenses and one daily closing. Orders can only be cancelled, not
+  deleted, via the UI. Not an app bug, but the "test" project should be
+  treated as disposable or cleaned periodically.
+
+## Could only be tested on a real device
+
+- Actual PWA install prompt / "Add to Home Screen" flow and the update
+  banner appearing after a real deploy (SW `waiting` → `messageSkipWaiting`
+  path is code-reviewed but needs two deployed builds to exercise).
+- Thermal/bill-printer output and real 80 mm paper layout.
+- Real offline→online transitions on flaky mobile networks (simulated via
+  `context.setOffline` in Chromium only).
+- Touch feel, safe-area insets, and Urdu font rendering on physical screens.
+
+## How to re-run
+
+See `TESTING.md`. Short version:
+
+```bash
+npm run test:unit   # 50 unit tests
+npm run test:e2e    # builds with .env.test, serves :3100, runs 19 E2E tests
+```

@@ -384,7 +384,7 @@ export function GenerateTokenClient({
                 className="h-12 flex-1 gap-2 rounded-lg border-2 border-orange-200 bg-white px-4 text-base font-bold text-orange-700 hover:bg-orange-50"
               >
                 <Printer className="size-5" aria-hidden="true" />
-                {t("token.printAgain")}
+                <span className="hidden sm:inline">{t("token.printAgain")}</span>
               </Button>
               <Button
                 type="button"

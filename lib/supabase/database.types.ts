@@ -100,6 +100,7 @@ export type Database = {
           total_amount: number;
           status: OrderStatus;
           order_type: OrderType;
+          token_conflict: boolean;
           created_at: string;
           served_at: string | null;
           status_changed_at: string | null;
@@ -112,6 +113,7 @@ export type Database = {
           total_amount: number;
           status?: OrderStatus;
           order_type?: OrderType;
+          token_conflict?: boolean;
           created_at?: string;
           served_at?: string | null;
           status_changed_at?: string | null;
@@ -124,6 +126,7 @@ export type Database = {
           total_amount?: number;
           status?: OrderStatus;
           order_type?: OrderType;
+          token_conflict?: boolean;
           created_at?: string;
           served_at?: string | null;
           status_changed_at?: string | null;

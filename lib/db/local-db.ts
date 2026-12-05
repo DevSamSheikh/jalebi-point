@@ -21,6 +21,10 @@ export type SyncQueueItem = {
   attempts?: number;
   /** ISO time before which the item should not be retried. */
   next_attempt_at?: string;
+  /** If true, this item has a permanent error and should not be retried. */
+  permanent_failure?: boolean;
+  /** Error message for permanent failures. */
+  error_message?: string;
 };
 
 /** Small device-local key/value store (device code, token counters). */

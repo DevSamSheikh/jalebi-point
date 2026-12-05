@@ -137,6 +137,37 @@ async function pullFromSupabase() {
 
   const deviceCode = await getDeviceCode();
 
+  // Detect stale sync queue items that reference data no longer on server
+  const staleQueueItems: SyncQueueItem[] = [];
+  if (!orders.error && orders.data) {
+    const serverOrderIds = new Set(orders.data.map((order) => order.id));
+
+    for (const item of queuedOrders) {
+      const orderId = queuePayloadId(item);
+      if (orderId && !serverOrderIds.has(orderId) && !pendingOrderIds.has(orderId)) {
+        // This order is not on server and not pending creation - it's stale
+        staleQueueItems.push(item);
+      }
+    }
+
+    if (staleQueueItems.length > 0) {
+      console.warn("Detected stale sync queue items referencing missing server data:", staleQueueItems.length);
+      // Store stale items info for UI display
+      await db.kv.put({
+        key: "stale_sync_items",
+        value: staleQueueItems.map((item) => ({
+          id: item.id,
+          entity: item.entity,
+          operation: item.operation,
+          orderId: queuePayloadId(item),
+        })),
+      });
+    } else {
+      // Clear stale items flag if no longer stale
+      await db.kv.delete("stale_sync_items");
+    }
+  }
+
   await db.transaction(
     "rw",
     [
@@ -260,6 +291,38 @@ function retryDelayMs(attempts: number) {
   return Math.min(5_000 * 2 ** Math.min(Math.max(attempts - 1, 0), 10), 600_000);
 }
 
+/** Determine if an error is retryable (network, 5xx) or permanent (400, 409, 23505). */
+function isRetryableError(error: unknown): boolean {
+  if (!error) return false;
+
+  const errorObj = error as { code?: string; message?: string; status?: number; statusCode?: number; details?: string };
+
+  // Network errors or timeouts are retryable
+  if (errorObj.code === "NETWORK_ERROR" || errorObj.code === "ECONNREFUSED" || errorObj.code === "ETIMEDOUT") {
+    return true;
+  }
+
+  // HTTP 5xx errors are retryable
+  const status = errorObj.status ?? errorObj.statusCode;
+  if (status && status >= 500) {
+    return true;
+  }
+
+  // HTTP 400, 409, and PostgreSQL 23505 are permanent
+  if (status === 400 || status === 409 || errorObj.code === "23505" || errorObj.code === "22023") {
+    return false;
+  }
+
+  // Check error message for common permanent error patterns
+  const message = errorObj.message ?? "";
+  if (message.includes("duplicate key") || message.includes("unique constraint")) {
+    return false;
+  }
+
+  // Default to retryable for unknown errors
+  return true;
+}
+
 type LooseTable = {
   upsert: (
     values: Record<string, unknown>,
@@ -302,6 +365,17 @@ async function pushQueue() {
   const supabase = createClient();
   const queued = await db.sync_queue.orderBy("id").toArray();
 
+  // Build a set of order IDs that have pending create operations
+  const pendingOrderCreates = new Set<string>();
+  for (const item of queued) {
+    if (item.entity === "orders" && item.operation === "create") {
+      const payload = item.payload as { order?: { id?: string } };
+      if (payload.order?.id) {
+        pendingOrderCreates.add(payload.order.id);
+      }
+    }
+  }
+
   for (const item of queued) {
     if (item.id === undefined) {
       continue;
@@ -311,6 +385,11 @@ async function pushQueue() {
       item.next_attempt_at &&
       Date.parse(item.next_attempt_at) > Date.now()
     ) {
+      continue;
+    }
+
+    // Skip items with permanent failures
+    if (item.permanent_failure) {
       continue;
     }
 
@@ -346,7 +425,15 @@ async function pushQueue() {
           })),
         });
 
-        if (error) throw error;
+        if (error) {
+          console.error("sync_order failed:", {
+            code: error.code,
+            message: error.message,
+            details: error.details,
+            orderId: payload.order.id,
+          });
+          throw error;
+        }
       } else if (item.entity === "orders" && item.operation === "update") {
         const payload = item.payload as {
           id?: string;
@@ -359,6 +446,22 @@ async function pushQueue() {
           throw new Error("Queued status payload is incomplete.");
         }
 
+        // Check if the order exists locally
+        const localOrder = await db.orders.get(payload.id);
+        if (!localOrder) {
+          // Order doesn't exist locally - drop the status update
+          console.warn("Dropping status update for non-existent order:", payload.id);
+          await db.sync_queue.delete(item.id);
+          continue;
+        }
+
+        // Check if the order has a pending create operation
+        if (pendingOrderCreates.has(payload.id)) {
+          // Order creation is still pending - skip this status update for now
+          // It will be retried after the order is created
+          continue;
+        }
+
         const { error } = await supabase.rpc("sync_order_status", {
           p_order_id: payload.id,
           p_status: payload.status,
@@ -367,20 +470,47 @@ async function pushQueue() {
             payload.status_changed_at ?? item.created_at,
         });
 
-        if (error) throw error;
+        if (error) {
+          console.error("sync_order_status failed:", {
+            code: error.code,
+            message: error.message,
+            details: error.details,
+            orderId: payload.id,
+          });
+          throw error;
+        }
       } else {
         await pushGenericItem(supabase, item);
       }
 
       await db.sync_queue.delete(item.id);
-    } catch {
+    } catch (error) {
       const attempts = (item.attempts ?? 0) + 1;
-      await db.sync_queue.update(item.id, {
-        attempts,
-        next_attempt_at: new Date(
-          Date.now() + retryDelayMs(attempts),
-        ).toISOString(),
-      });
+      const retryable = isRetryableError(error);
+
+      if (!retryable) {
+        // Permanent error - don't retry, mark as failed
+        console.error("Permanent sync error, not retrying:", {
+          itemId: item.id,
+          entity: item.entity,
+          operation: item.operation,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        await db.sync_queue.update(item.id, {
+          attempts,
+          permanent_failure: true,
+          error_message: error instanceof Error ? error.message : String(error),
+          next_attempt_at: undefined, // Don't schedule retry
+        });
+      } else {
+        // Retryable error - schedule retry with backoff
+        await db.sync_queue.update(item.id, {
+          attempts,
+          next_attempt_at: new Date(
+            Date.now() + retryDelayMs(attempts),
+          ).toISOString(),
+        });
+      }
     }
   }
 }

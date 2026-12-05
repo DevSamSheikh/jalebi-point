@@ -147,6 +147,7 @@ export async function createLocalOrder(
           ),
           status: "pending",
           order_type: orderType,
+          token_conflict: false,
           created_at: createdAt,
           served_at: null,
           status_changed_at: null,

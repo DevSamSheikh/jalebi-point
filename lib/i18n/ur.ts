@@ -512,6 +512,10 @@ export const ur: Record<TranslationKey, string> = {
     "آف لائن تبدیلیاں اس ڈیوائس پر محفوظ رہتی ہیں اور آن لائن ہونے پر بھیج دی جاتی ہیں۔",
   "settings.syncNow": "ابھی سِنک کریں",
   "settings.syncing": "سِنک ہو رہا ہے…",
+  "settings.tokenConflicts": "ٹوکن ٹکراؤ: {{count}}",
+  "settings.tokenConflictsHint": "کچھ آرڈرز میں ڈپلیکیٹ ٹوکن نمبر ہیں۔ یہ محفوظ ہو گئے لیکن جائزہ لینے کی ضرورت ہو سکتی ہے۔",
+  "settings.staleSyncItems": "پرانے سنک آئٹمز: {{count}}",
+  "settings.staleSyncItemsHint": "کچھ قطار میں موجود تبدیلیاں ایسے ڈیٹا کا حوالہ دیتی ہیں جو سرور پر اب موجود نہیں۔ انہیں صاف کرنے کی ضرورت ہو سکتی ہے۔",
   "settings.printTitle": "رسید پرنٹنگ",
   "settings.printHint": "اس ڈیوائس کے تھرمل پرنٹر کی ترتیبات۔",
   "settings.autoPrint": "خودکار پرنٹ",
@@ -523,6 +527,7 @@ export const ur: Record<TranslationKey, string> = {
   "order.orderType": "آرڈر کی قسم",
   "order.dineIn": "یہیں کھائیں",
   "order.takeaway": "پارسل",
+  "order.tokenConflict": "ٹوکن ٹکراؤ",
 
   "settings.account": "اکاؤنٹ",
   "settings.accountHint": "شفٹ ختم ہونے پر اس ڈیوائس سے سائن آوٹ کریں۔",

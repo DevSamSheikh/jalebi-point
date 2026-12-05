@@ -25,11 +25,11 @@ smallest possible changes.
 | `tsc --noEmit` | Pass |
 | `eslint` | Pass (0 errors; pre-existing warnings cleaned up) |
 | `next build` | Pass |
-| Migrations on empty DB | All 9 migrations apply cleanly in order |
+| Migrations on empty DB | All 11 migrations apply cleanly in order |
 
 ## Phase 2 — Unit tests (Vitest + fake-indexeddb)
 
-50 tests, 6 files — all passing (`npm run test:unit`).
+54 tests, 6 files — all passing (`npm run test:unit`).
 
 - `tests/unit/cart-utils.test.ts` — Rs↔kg conversion, rounding, line totals.
 - `tests/unit/local-orders.test.ts` — token counter restarts at 1 in
@@ -38,7 +38,8 @@ smallest possible changes.
   today + device, transaction safety.
 - `tests/unit/sync.test.ts` — queue ordering, retry backoff, idempotent
   `sync_order` (no duplicate orders on double-sync), failure-warning
-  threshold, server-token reconciliation.
+  threshold, server-token reconciliation, token conflict handling
+  (permanent vs retryable errors, status update ordering).
 - `tests/unit/revenue-closing.test.ts` — cancelled orders excluded,
   expenses subtracted, Expected Cash and Difference math.
 - `tests/unit/expenses.test.ts` — expense create/update/delete queueing.
@@ -47,7 +48,7 @@ smallest possible changes.
 
 ## Phase 3 — E2E tests (Playwright, mobile viewport)
 
-19 tests — all passing (`npm run test:e2e`).
+19 tests passing, 1 skipped (`npm run test:e2e`).
 
 - `e2e/auth.spec.ts` — logged-out redirects, wrong-password error,
   login/logout.
@@ -66,6 +67,9 @@ smallest possible changes.
 - `e2e/offline.spec.ts` — offline token creation ×2, Mark as Served,
   expense add, reload while offline (service worker serves the app), then
   online sync with no duplicate tokens.
+- `e2e/token-conflict.spec.ts` — **SKIPPED** — two devices with same token
+  number sync without losing sales. Requires token_conflict migrations to
+  be applied to test Supabase project before enabling.
 
 ## Phase 4 — Security & database review
 
@@ -112,10 +116,82 @@ smallest possible changes.
 | 2 | **Cancelled orders could become "served" via sync** — `sync_order_status` only protected already-served orders; a queued status change with a newer timestamp could resurrect a cancelled order. | `supabase/migrations/20261205140000_sync_order_status_terminal_states.sql` (new) | Cancelled is now terminal like served; terminal states never change regardless of timestamp. Newer-timestamp-wins rule kept for non-terminal transitions. |
 | 3 | **Sync-failure warning off-by-one** — warning state required `> 5` failed attempts, so it only appeared on the 6th failure instead of after 5. | `lib/db/sync.ts`, `lib/db/local-db.ts` (`isFailedSyncItem` helper shared with `hooks.ts`) | Threshold changed to `>= 5`. |
 | 4 | **Unnamed "Add" expense button on mobile** — the label is `hidden sm:inline`, leaving an icon-only button with no accessible name on phones. | `app/(app)/revenue/revenue-client.tsx` | Added `aria-label={t("revenue.add")}`. |
+| 5 | **Token conflict crash loop** — stale local data (old token counter + old sync queue) syncing after server reset caused `23505 duplicate key` errors in an infinite retry loop. Status updates failed with 400 because their orders never reached the server. | `supabase/migrations/20261205170000_add_token_conflict_to_orders.sql`, `supabase/migrations/20261205180000_sync_order_handle_token_conflicts.sql`, `lib/db/sync.ts`, `lib/db/local-db.ts`, `lib/orders/local.ts`, `lib/supabase/database.types.ts`, `components/orders/order-card.tsx`, `app/(app)/settings/settings-client.tsx`, `lib/i18n/en.ts`, `lib/i18n/ur.ts` | Added `token_conflict` flag to orders table. Updated `sync_order` to detect token clashes and save with conflict flag instead of failing. Made sync queue order-aware (status updates wait for order creation). Separated retryable vs permanent errors (400/409/23505 don't retry). Added stale data detection on app start. Showed conflict warnings on Orders page and Settings. |
 
 Refactors made only to enable testing (no behaviour change):
 `amountToWeightGrams`/`weightGramsToAmount` extracted to
 `components/token/cart-utils.ts` (imported by the quantity picker).
+
+## Token Conflict Fix Details
+
+**Root cause confirmed:** When stale local data (old token counter and old sync queue items) synced after the server data was reset, the same (order_date, device_code, token_number) combination already existed on the server, causing `23505 duplicate key value violates unique constraint "orders_order_date_device_token_unique"`. Status updates failed with 400 because their orders never reached the server.
+
+**Fix behavior:**
+- If an order's token number already exists on the server for the same date and device code, the order is still saved with `token_conflict = true` flag
+- The order is NOT renumbered (token already given to customer/printed)
+- Conflicted orders show a red "Token conflict" badge on the Orders page
+- Settings > Sync shows a warning with count of conflicted orders
+- Sync queue is order-aware: status updates wait for order creation to complete
+- Permanent errors (400, 409, 23505) don't retry; retryable errors (network, 5xx) retry with backoff
+- Stale sync items (referencing data no longer on server) are detected and shown in Settings
+
+**Unique constraint changes:**
+- Original constraint `orders_order_date_device_token_unique` on (order_date, device_code, token_number) was dropped
+- New partial unique index `orders_order_date_device_token_unique_idx` created with `WHERE token_conflict = false`
+- This allows duplicate token numbers when flagged as conflicts while preventing normal duplicates
+- UUID idempotency preserved: `sync_order` checks if order UUID exists first and returns it (no duplicate insert)
+
+**Files changed:**
+- `supabase/migrations/20261205170000_add_token_conflict_to_orders.sql` (new)
+- `supabase/migrations/20261205180000_sync_order_handle_token_conflicts.sql` (new)
+- `lib/db/sync.ts` (order-aware queue, error classification, stale data detection)
+- `lib/db/local-db.ts` (permanent_failure flag)
+- `lib/orders/local.ts` (token_conflict field)
+- `lib/supabase/database.types.ts` (token_conflict type)
+- `components/orders/order-card.tsx` (conflict badge)
+- `app/(app)/settings/settings-client.tsx` (conflict warnings)
+- `lib/i18n/en.ts`, `lib/i18n/ur.ts` (translations)
+- `tests/unit/sync.test.ts` (new tests for token conflict handling)
+- `e2e/token-conflict.spec.ts` (new E2E test, currently skipped pending migration application)
+
+**New unit tests added:**
+- `tests/unit/sync.test.ts` > token conflict handling > sync_order is called with correct order payload
+- `tests/unit/sync.test.ts` > token conflict handling > status update for non-existent order is dropped
+- `tests/unit/sync.test.ts` > token conflict handling > permanent errors (400/409/23505) are not retried
+- `tests/unit/sync.test.ts` > token conflict handling > retryable errors are retried with backoff
+
+**Verification:**
+- Revenue, Closing, and Orders totals include conflicted orders (no filtering on token_conflict)
+- Token number search in Orders shows all matching orders regardless of conflict status
+- Conflicted orders counted in revenue and closing calculations
+
+**Combined SQL for Supabase SQL Editor:**
+See the migration files:
+- `supabase/migrations/20261205170000_add_token_conflict_to_orders.sql`
+- `supabase/migrations/20261205180000_sync_order_handle_token_conflicts.sql`
+
+**Verification query:**
+```sql
+-- Check that the token_conflict column exists
+select column_name, data_type, is_nullable, column_default
+from information_schema.columns
+where table_schema = 'public'
+  and table_name = 'orders'
+  and column_name = 'token_conflict';
+
+-- Check that the partial unique index exists
+select indexname, indexdef
+from pg_indexes
+where schemaname = 'public'
+  and tablename = 'orders'
+  and indexname = 'orders_order_date_device_token_unique_idx';
+
+-- Check that the old constraint was dropped
+select conname, contype
+from pg_constraint
+where conrelid = 'public.orders'::regclass
+  and conname = 'orders_order_date_device_token_unique';
+```
 
 ## Bugs found but not fixed
 
@@ -144,6 +220,6 @@ Refactors made only to enable testing (no behaviour change):
 See `TESTING.md`. Short version:
 
 ```bash
-npm run test:unit   # 50 unit tests
-npm run test:e2e    # builds with .env.test, serves :3100, runs 19 E2E tests
+npm run test:unit   # 54 unit tests
+npm run test:e2e    # builds with .env.test, serves :3100, runs 19 E2E tests (1 skipped)
 ```

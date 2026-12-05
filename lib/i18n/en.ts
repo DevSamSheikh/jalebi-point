@@ -513,6 +513,10 @@ export const en = {
     "Offline changes are saved on this device and sent when you are back online.",
   "settings.syncNow": "Sync now",
   "settings.syncing": "Syncing…",
+  "settings.tokenConflicts": "Token conflicts: {{count}}",
+  "settings.tokenConflictsHint": "Some orders have duplicate token numbers. These were saved but may need manual review.",
+  "settings.staleSyncItems": "Stale sync items: {{count}}",
+  "settings.staleSyncItemsHint": "Some queued changes reference data that no longer exists on the server. These may need to be cleared.",
   "settings.printTitle": "Receipt printing",
   "settings.printHint": "Thermal printer settings for this device.",
   "settings.autoPrint": "Auto print",
@@ -525,6 +529,7 @@ export const en = {
   "order.orderType": "Order type",
   "order.dineIn": "Dine in",
   "order.takeaway": "Take away",
+  "order.tokenConflict": "Token conflict",
 
   "settings.account": "Account",
   "settings.accountHint": "Sign out of this device when your shift ends.",

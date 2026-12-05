@@ -160,6 +160,14 @@ function SyncSection() {
   const { t } = useTranslation();
   const { isOnline, isSyncing, pendingCount, lastSyncedAt, sync } =
     useLocalDataStatus();
+  const conflictedOrders = useLiveQuery(
+    () => db.orders.filter((order) => order.token_conflict).toArray(),
+    [],
+  );
+  const staleSyncItems = useLiveQuery(
+    () => db.kv.get("stale_sync_items"),
+    [],
+  );
 
   const pendingLabel = t(
     pendingCount === 1 ? "sync.pendingOne" : "sync.pendingMany",
@@ -208,6 +216,38 @@ function SyncSection() {
           {isSyncing ? t("settings.syncing") : t("settings.syncNow")}
         </Button>
       </div>
+
+      {conflictedOrders && conflictedOrders.length > 0 ? (
+        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3">
+          <div className="flex items-start gap-2">
+            <AlertCircle className="mt-0.5 size-4 shrink-0 text-red-600" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-red-800">
+                {t("settings.tokenConflicts", { count: conflictedOrders.length })}
+              </p>
+              <p className="mt-1 text-xs font-semibold text-red-700">
+                {t("settings.tokenConflictsHint")}
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {staleSyncItems?.value && Array.isArray(staleSyncItems.value) && staleSyncItems.value.length > 0 ? (
+        <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
+          <div className="flex items-start gap-2">
+            <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-amber-800">
+                {t("settings.staleSyncItems", { count: staleSyncItems.value.length })}
+              </p>
+              <p className="mt-1 text-xs font-semibold text-amber-700">
+                {t("settings.staleSyncItemsHint")}
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

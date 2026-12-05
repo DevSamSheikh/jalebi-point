@@ -77,6 +77,11 @@ export function OrderCard({
                 {t("sync.waiting")}
               </span>
             ) : null}
+            {order.token_conflict ? (
+              <span className="rounded-full bg-red-100 px-2.5 py-1 text-[10px] font-bold tracking-[0.08em] text-red-700 uppercase">
+                {t("order.tokenConflict")}
+              </span>
+            ) : null}
             <div className="flex items-center gap-1.5">
               <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2.5 py-1 text-[10px] font-bold tracking-[0.08em] text-orange-700 uppercase">
                 {order.order_type === "dine-in" ? (

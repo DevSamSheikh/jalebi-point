@@ -163,7 +163,7 @@ export function ProductFormDialog({
               {t("productForm.price")}
             </label>
             <div className="relative">
-              <span className="pointer-events-none absolute top-1/2 start-3.5 -translate-y-1/2 text-sm font-extrabold text-stone-500">
+              <span className="pointer-events-none absolute top-1/2 inset-s-3.5 -translate-y-1/2 text-sm font-extrabold text-stone-500">
                 {currencySymbol}
               </span>
               <Input

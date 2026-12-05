@@ -59,19 +59,28 @@ export const en = {
   "settings.tokenPrefixHint":
     "Prefix for tokens and receipts, for example {example}.",
   "settings.preview": "Preview:",
+  "settings.dayCutoff": "Business day ends at",
+  "settings.dayCutoffHint":
+    "The business day runs from this time until the same time the next day (Asia/Karachi).",
+  "settings.dayCutoffWarning":
+    "Changing this takes effect from the next order. Change it only when the shop is closed.",
+  "settings.businessDayWindow": "Business day: {start} to {end}",
   "settings.deviceTitle": "This device",
   "settings.deviceTitleHint":
     "Token code used only on this device. Saved on this phone, never sent to Supabase.",
   "settings.deviceCode": "Device code",
   "settings.deviceCodeHint":
-    "Optional. When set, tokens show as {example} — for example A-12. Use a different code on each device.",
+    "Use A on one phone and B on the other if two devices create tokens. Leave empty if only one device creates tokens. Tokens look like {example}.",
   "settings.deviceCodePlaceholder": "e.g. A",
   "settings.deviceSave": "Save device code",
   "settings.deviceSaved": "Device code saved on this device.",
   "settings.deviceSaveFailed":
     "Could not save the device code. Please try again.",
   "settings.deviceCodeInvalid":
-    "Use up to 10 letters, numbers, or dashes.",
+    "Use 1 or 2 letters (A–Z) only.",
+  "settings.deviceCodeThisDevice": "This device code: {code}",
+  "settings.deviceCodeNone":
+    "No device code — this device shares the default token counter.",
   "settings.saveChanges": "Save changes",
   "settings.saving": "Saving...",
   "settings.changePassword": "Change owner password",

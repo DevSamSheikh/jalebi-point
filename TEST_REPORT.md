@@ -259,11 +259,71 @@ where conrelid = 'public.orders'::regclass
   `context.setOffline` in Chromium only).
 - Touch feel, safe-area insets, and Urdu font rendering on physical screens.
 
+## Update — 2026-12-06: Device Code + Business Day Cutoff
+
+Two new Settings features; no other behaviour changed.
+
+**Device Code (per-device).** Settings > "This device" card with an
+optional 1–2 letter A–Z code (stored uppercase, device-local in the
+Dexie `kv` table — never sent to Supabase, works offline). Token labels
+become `prefix + code + number` (e.g. `T-A12`) on the token screen,
+both receipts, the Orders page (search included), and Closing; empty
+code keeps the old `T-12` format. The token counter is keyed by
+(business date, device code) so devices A and B each start at 1, and
+`orders.device_code` is sent through `sync_order`. The code is also
+shown in Settings > Sync.
+
+**Business day cutoff.** Settings > Shop details > "Business day ends
+at" (`day_cutoff_time`, default `04:00`, Asia/Karachi) defines the
+business date everywhere "today" is used: `order_date` at creation
+(online and offline), the daily token counter, Orders "Today", Revenue
+Today/Week/Month, the Closing default date, the expense date default,
+and the daily chart. `businessDateKey()` in `lib/db/dates.ts` is the
+single definition; the cutoff is cached in the local settings row so it
+works offline. `00:00` behaves like the plain calendar date. Changing
+the cutoff shows a warning (takes effect from the next order, change
+only when closed) plus a live "Business day: … to …" preview.
+
+**New migration:** `supabase/migrations/20261206120000_add_day_cutoff_time.sql`
+(adds `settings.day_cutoff_time text not null default '04:00'` with an
+HH:MM check constraint). Must be applied in the Supabase SQL Editor —
+`updateSettings` writes the column, so saving Shop details fails until
+then. The device code needs no migration (`orders.device_code`
+existed already).
+
+### Test results (2026-12-06)
+
+| Check | Result |
+| --- | --- |
+| `tsc --noEmit` | Pass |
+| `npm run lint` | Pass |
+| `next build` | Pass |
+| `npm run test:unit` | **66 tests, 7 files — all passing** |
+| `npm run test:e2e` | **21 tests — all passing** (incl. the previously flaky token-conflict test; migration `20261205200000` is now applied) |
+
+New/updated unit tests:
+
+- `tests/unit/business-date.test.ts` (new, 7 tests) — 01:30 AM before a
+  04:00 cutoff belongs to the previous business day; exactly 04:00
+  belongs to the new day; 23:59 stays on the same day; `00:00` cutoff
+  equals the plain Asia/Karachi date; invalid/missing cutoff falls back
+  to `04:00`; `businessDayRange` spans cutoff→cutoff.
+- `tests/unit/local-orders.test.ts` — token counter resets at the
+  cutoff; devices A and B both get token 1 on the same business date
+  without conflict.
+
+New E2E test:
+
+- `e2e/device-code.spec.ts` — two browser contexts set device codes A
+  and B, create tokens offline simultaneously, sync, and assert both
+  `T-A<n>` / `T-B<n>` orders appear on the Orders page with no "Token
+  conflict" badge.
+
 ## How to re-run
 
 See `TESTING.md`. Short version:
 
 ```bash
-npm run test:unit   # 56 unit tests
-npm run test:e2e    # builds with .env.test, serves :3100, runs 20 E2E tests (token-conflict test is flaky until migration 20261205200000 is applied)
+npm run test:unit   # 66 unit tests
+npm run test:e2e    # builds with .env.test, serves :3100, runs 21 E2E tests
 ```

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
   AlertCircle,
@@ -20,11 +20,11 @@ import {
 import { LanguageToggle } from "@/components/language-toggle";
 import { LogoutButton } from "@/components/logout-button";
 import { useLocalDataStatus } from "@/components/local-data-provider";
-import { defaultShopSettings } from "@/components/shop-settings-provider";
 import { translateServerMessage } from "@/lib/i18n/server-messages";
 import { useTranslation } from "@/components/language-provider";
 import { useOnlineStatus } from "@/components/offline-banner";
 import { db } from "@/lib/db/local-db";
+import { businessDayRange } from "@/lib/db/dates";
 import { usePrintPrefs } from "@/lib/db/hooks";
 import {
   DEVICE_CODE_KEY,
@@ -42,22 +42,51 @@ type SettingsClientProps = {
     shopName: string;
     currencySymbol: string;
     tokenPrefix: string;
+    dayCutoffTime: string;
   };
 };
 
 type Feedback = { tone: "success" | "error"; text: string };
 
-const DEVICE_CODE_PATTERN = /^[A-Za-z0-9-]{1,10}$/;
+const DEVICE_CODE_PATTERN = /^[A-Za-z]{1,2}$/;
 
-function DeviceCodeSection({ initialCode }: { initialCode: string }) {
+const previewDayFormatter = new Intl.DateTimeFormat("en-PK", {
+  timeZone: "UTC",
+  day: "numeric",
+  month: "short",
+});
+
+function parsePreviewDateKey(key: string) {
+  const [year, month, day] = key.split("-").map(Number);
+
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+/** "04:00" -> "04:00 AM", "16:30" -> "04:30 PM". */
+function formatCutoffTime(cutoff: string) {
+  const [hours, minutes] = cutoff.split(":").map(Number);
+  const period = hours >= 12 ? "PM" : "AM";
+  const hour12 = hours % 12 === 0 ? 12 : hours % 12;
+
+  return `${String(hour12).padStart(2, "0")}:${String(minutes).padStart(2, "0")} ${period}`;
+}
+
+function DeviceCodeSection({
+  initialCode,
+  tokenPrefix,
+}: {
+  initialCode: string;
+  tokenPrefix: string;
+}) {
   const { t } = useTranslation();
   const [deviceCode, setDeviceCodeValue] = useState(initialCode);
   const [isSaving, setIsSaving] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
 
-  const previewToken = deviceCode.trim()
-    ? `${deviceCode.trim()}-12`
-    : `${defaultShopSettings.tokenPrefix}12`;
+  const code = deviceCode.trim().toUpperCase();
+  const previewToken = code
+    ? `${tokenPrefix}${code}12`
+    : `${tokenPrefix}12`;
 
   async function handleSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -65,8 +94,6 @@ function DeviceCodeSection({ initialCode }: { initialCode: string }) {
     if (isSaving) {
       return;
     }
-
-    const code = deviceCode.trim();
 
     if (code && !DEVICE_CODE_PATTERN.test(code)) {
       setFeedback({
@@ -125,7 +152,7 @@ function DeviceCodeSection({ initialCode }: { initialCode: string }) {
             value={deviceCode}
             onChange={(event) => setDeviceCodeValue(event.target.value)}
             placeholder={t("settings.deviceCodePlaceholder")}
-            maxLength={10}
+            maxLength={2}
             autoComplete="off"
             disabled={isSaving}
             className="h-12 rounded-lg border-orange-200 bg-orange-50/40 px-3.5 text-base"
@@ -168,6 +195,11 @@ function SyncSection() {
     () => db.kv.get("stale_sync_items"),
     [],
   );
+  const deviceCodeRow = useLiveQuery(() => db.kv.get(DEVICE_CODE_KEY), []);
+  const deviceCode =
+    typeof deviceCodeRow?.value === "string" && deviceCodeRow.value.trim()
+      ? deviceCodeRow.value
+      : null;
 
   const pendingLabel = t(
     pendingCount === 1 ? "sync.pendingOne" : "sync.pendingMany",
@@ -199,9 +231,16 @@ function SyncSection() {
       </div>
 
       <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm font-semibold text-stone-600">
-          {pendingLabel} · {lastSyncLabel}
-        </p>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-stone-600">
+            {pendingLabel} · {lastSyncLabel}
+          </p>
+          <p className="mt-0.5 text-xs font-semibold text-stone-500">
+            {deviceCode
+              ? t("settings.deviceCodeThisDevice", { code: deviceCode })
+              : t("settings.deviceCodeNone")}
+          </p>
+        </div>
         <Button
           type="button"
           onClick={sync}
@@ -285,7 +324,7 @@ function PrintToggle({
       >
         <span
           className={`absolute top-1 size-6 rounded-full bg-white shadow transition-all ${
-            checked ? "start-7" : "start-1"
+            checked ? "inset-s-7" : "inset-s-1"
           }`}
         />
       </button>
@@ -428,12 +467,31 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
   const [passwordFeedback, setPasswordFeedback] =
     useState<Feedback | null>(null);
 
-  const deviceCodeRow = useLiveQuery(() => db.kv.get(DEVICE_CODE_KEY), []);
+  // null (not undefined) marks "loaded, no code saved" so the card renders.
+  const deviceCodeRow = useLiveQuery(
+    () => db.kv.get(DEVICE_CODE_KEY).then((row) => row ?? null),
+    [],
+  );
   const deviceCodeValue =
     typeof deviceCodeRow?.value === "string" ? deviceCodeRow.value : "";
 
   const displayCurrency = shopForm.currencySymbol.trim() || "Rs";
   const previewToken = `${shopForm.tokenPrefix}12`;
+
+  const cutoffChanged =
+    shopForm.dayCutoffTime !== initialSettings.dayCutoffTime;
+  const cutoffPreview = useMemo(() => {
+    const { startKey, endKey } = businessDayRange(
+      new Date(),
+      shopForm.dayCutoffTime,
+    );
+    const time = formatCutoffTime(shopForm.dayCutoffTime);
+
+    return t("settings.businessDayWindow", {
+      start: `${previewDayFormatter.format(parsePreviewDateKey(startKey))} ${time}`,
+      end: `${previewDayFormatter.format(parsePreviewDateKey(endKey))} ${time}`,
+    });
+  }, [shopForm.dayCutoffTime, t]);
 
   async function handleSaveShop(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -462,6 +520,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
         shopName: result.settings.shop_name,
         currencySymbol: result.settings.currency_symbol,
         tokenPrefix: result.settings.token_prefix,
+        dayCutoffTime: result.settings.day_cutoff_time,
       });
 
       // The shell reads settings from the cache, so keep it current now.
@@ -656,6 +715,44 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
               </div>
             </div>
 
+            <div>
+              <label
+                htmlFor="day-cutoff"
+                className="mb-1.5 block text-sm font-bold text-stone-800"
+              >
+                {t("settings.dayCutoff")}
+              </label>
+              <Input
+                id="day-cutoff"
+                type="time"
+                value={shopForm.dayCutoffTime}
+                onChange={(event) =>
+                  setShopForm({
+                    ...shopForm,
+                    dayCutoffTime: event.target.value,
+                  })
+                }
+                required
+                disabled={isSavingShop}
+                className="h-12 rounded-lg border-orange-200 bg-orange-50/40 px-3.5 text-base"
+              />
+              <p className="mt-1.5 text-xs leading-5 text-stone-500">
+                {t("settings.dayCutoffHint")}
+              </p>
+              <p className="mt-1 text-xs font-semibold text-orange-700">
+                {cutoffPreview}
+              </p>
+              {cutoffChanged ? (
+                <p className="mt-2 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs leading-5 font-semibold text-amber-900">
+                  <AlertCircle
+                    className="mt-0.5 size-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  {t("settings.dayCutoffWarning")}
+                </p>
+              ) : null}
+            </div>
+
             <div className="flex flex-wrap items-center gap-2 rounded-xl bg-orange-50 px-3.5 py-2.5 text-sm font-semibold text-orange-900 ring-1 ring-orange-100">
               <Ticket className="size-4 shrink-0" aria-hidden="true" />
               <span>{t("settings.preview")}</span>
@@ -715,8 +812,8 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
         {/* Device code (saved on this device only) */}
         {deviceCodeRow !== undefined ? (
           <DeviceCodeSection
-            key={deviceCodeValue}
             initialCode={deviceCodeValue}
+            tokenPrefix={shopForm.tokenPrefix}
           />
         ) : null}
 

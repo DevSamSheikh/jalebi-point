@@ -248,6 +248,7 @@ export type Database = {
           currency_symbol: string;
           token_prefix: string;
           language: "en" | "ur";
+          day_cutoff_time: string;
         };
         Insert: {
           id?: number;
@@ -255,6 +256,7 @@ export type Database = {
           currency_symbol: string;
           token_prefix: string;
           language?: "en" | "ur";
+          day_cutoff_time?: string;
         };
         Update: {
           id?: number;
@@ -262,6 +264,7 @@ export type Database = {
           currency_symbol?: string;
           token_prefix?: string;
           language?: "en" | "ur";
+          day_cutoff_time?: string;
         };
         Relationships: [];
       };

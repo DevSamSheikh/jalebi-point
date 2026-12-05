@@ -53,11 +53,11 @@ import {
   getClosingHistory,
   saveLocalClosing,
 } from "@/lib/closing/local";
+import { businessDateKey } from "@/lib/db/dates";
 import {
   formatMoney,
   formatOrderDateTime,
   formatQuantity,
-  karachiDateKey,
   roundMoney,
 } from "@/lib/orders/format";
 import type { DailyClosing } from "@/lib/supabase/database.types";
@@ -129,8 +129,11 @@ export function ClosingClient({
 }: ClosingClientProps) {
   const { language, t } = useTranslation();
   const printPrefs = usePrintPrefs();
-  const { currencySymbol, shopName } = useShopSettings();
-  const todayKey = useMemo(() => karachiDateKey(), []);
+  const { currencySymbol, shopName, dayCutoffTime } = useShopSettings();
+  const todayKey = useMemo(
+    () => businessDateKey(new Date(), dayCutoffTime),
+    [dayCutoffTime],
+  );
 
   const [day, setDay] = useState<ClosingDay>(initialDay);
   const [history, setHistory] = useState<DailyClosing[]>(initialHistory);
@@ -398,7 +401,7 @@ export function ClosingClient({
 
         <div className="relative min-w-0 flex-1">
           <CalendarDays
-            className="pointer-events-none absolute top-1/2 start-3.5 size-4 -translate-y-1/2 text-stone-400"
+            className="pointer-events-none absolute top-1/2 inset-s-3.5 size-4 -translate-y-1/2 text-stone-400"
             aria-hidden="true"
           />
           <Input
@@ -530,7 +533,7 @@ export function ClosingClient({
                 </p>
               </div>
               <p
-                className={`mt-3 text-lg leading-tight font-extrabold tracking-tight break-words tabular-nums sm:text-2xl ${card.valueClass}`}
+                className={`mt-3 text-lg leading-tight font-extrabold tracking-tight wrap-break-word tabular-nums sm:text-2xl ${card.valueClass}`}
               >
                 {card.value}
               </p>
@@ -1057,7 +1060,7 @@ export function ClosingClient({
       </Dialog>
 
       {message ? (
-        <div className="pointer-events-none fixed inset-x-4 bottom-32 z-40 flex justify-center sm:inset-x-auto sm:end-6 sm:bottom-28">
+        <div className="pointer-events-none fixed inset-x-4 bottom-32 z-40 flex justify-center sm:inset-x-auto sm:inset-e-6 sm:bottom-28">
           <div
             role="status"
             aria-live="polite"

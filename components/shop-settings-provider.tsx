@@ -6,12 +6,15 @@ export type ShopSettingsValues = {
   shopName: string;
   currencySymbol: string;
   tokenPrefix: string;
+  /** Business-day cutoff "HH:MM" (Asia/Karachi), e.g. "04:00". */
+  dayCutoffTime: string;
 };
 
 export const defaultShopSettings: ShopSettingsValues = {
   shopName: "Jalebi Point",
   currencySymbol: "Rs",
   tokenPrefix: "T-",
+  dayCutoffTime: "04:00",
 };
 
 const ShopSettingsContext = createContext<ShopSettingsValues>(
@@ -39,8 +42,9 @@ export function useShopSettings() {
 }
 
 /**
- * Token label shown on cards and receipts, for example "J-12". When the order
- * carries a device code it is shown before the number instead, like "A-12".
+ * Token label shown on cards and receipts, for example "T-12". When the order
+ * carries a device code it goes between the prefix and the number, like
+ * "T-A12" for device code A.
  */
 export function formatTokenNumber(
   tokenPrefix: string,
@@ -48,6 +52,6 @@ export function formatTokenNumber(
   deviceCode?: string | null,
 ) {
   return deviceCode
-    ? `${deviceCode}-${tokenNumber}`
+    ? `${tokenPrefix}${deviceCode}${tokenNumber}`
     : `${tokenPrefix}${tokenNumber}`;
 }

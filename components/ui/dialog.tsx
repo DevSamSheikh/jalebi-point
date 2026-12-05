@@ -74,7 +74,7 @@ function DialogContent({
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button
               variant="ghost"
-              className="absolute top-2.5 end-2.5 size-11 rounded-xl text-stone-500 hover:bg-orange-50 hover:text-orange-700"
+              className="absolute top-2.5 inset-e-2.5 size-11 rounded-xl text-stone-500 hover:bg-orange-50 hover:text-orange-700"
               size="icon"
             >
               <X className="size-5" aria-hidden="true" />

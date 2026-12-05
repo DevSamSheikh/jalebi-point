@@ -265,7 +265,7 @@ export function ProductsClient({ products, loadError }: ProductsClientProps) {
         />
       ) : null}
 
-      <div className="pointer-events-none fixed inset-x-4 bottom-32 z-40 flex flex-col items-center gap-2 sm:inset-x-auto sm:end-6 sm:bottom-28 sm:items-end">
+      <div className="pointer-events-none fixed inset-x-4 bottom-32 z-40 flex flex-col items-center gap-2 sm:inset-x-auto sm:inset-e-6 sm:bottom-28 sm:items-end">
         {successMessage ? (
           <div
             role="status"

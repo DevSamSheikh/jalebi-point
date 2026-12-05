@@ -61,18 +61,27 @@ export const ur: Record<TranslationKey, string> = {
   "settings.tokenPrefixHint":
     "ٹوکن اور رسیدوں کے لیے سابقہ، مثلاً {example}۔",
   "settings.preview": "جھلک:",
+  "settings.dayCutoff": "کاروباری دن اس وقت ختم ہوتا ہے",
+  "settings.dayCutoffHint":
+    "کاروباری دن اس وقت سے اگلے دن اسی وقت تک چلتا ہے (ایشیا/کراچی)۔",
+  "settings.dayCutoffWarning":
+    "یہ تبدیلی اگلے آرڈر سے لاگو ہوتی ہے۔ صرف دکان بند ہونے پر تبدیل کریں۔",
+  "settings.businessDayWindow": "کاروباری دن: {start} سے {end} تک",
   "settings.deviceTitle": "یہ ڈیوائس",
   "settings.deviceTitleHint":
     "ٹوکن کوڈ صرف اسی ڈیوائس پر استعمال ہوتا ہے۔ اسی فون پر محفوظ ہوتا ہے، Supabase کو نہیں بھیجا جاتا۔",
   "settings.deviceCode": "ڈیوائس کوڈ",
   "settings.deviceCodeHint":
-    "اختیاری۔ سیٹ ہونے پر ٹوکن {example} کی طرح دکھتا ہے، مثلاً A-12۔ ہر ڈیوائس پر مختلف کوڈ لگائیں۔",
+    "اگر دو ڈیوائسز ٹوکن بنائیں تو ایک فون پر A اور دوسرے پر B لگائیں۔ اگر صرف ایک ڈیوائس ٹوکن بناتی ہے تو خالی چھوڑیں۔ ٹوکنز اس طرح دکھتے ہیں {example}۔",
   "settings.deviceCodePlaceholder": "مثلاً A",
   "settings.deviceSave": "ڈیوائس کوڈ محفوظ کریں",
   "settings.deviceSaved": "ڈیوائس کوڈ اسی ڈیوائس پر محفوظ ہو گیا۔",
   "settings.deviceSaveFailed":
     "ڈیوائس کوڈ محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
-  "settings.deviceCodeInvalid": "10 حروف، نمبر یا ڈیش تک استعمال کریں۔",
+  "settings.deviceCodeInvalid": "صرف 1 یا 2 حروف (A–Z) استعمال کریں۔",
+  "settings.deviceCodeThisDevice": "اس ڈیوائس کا کوڈ: {code}",
+  "settings.deviceCodeNone":
+    "کوئی ڈیوائس کوڈ نہیں — یہ ڈیوائس مشترکہ ٹوکن کاؤنٹر استعمال کرتی ہے۔",
   "settings.saveChanges": "تبدیلیاں محفوظ کریں",
   "settings.saving": "محفوظ ہو رہا ہے...",
   "settings.changePassword": "مالک کا پاس ورڈ تبدیل کریں",

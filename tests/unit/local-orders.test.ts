@@ -7,7 +7,11 @@ import {
   createLocalOrder,
   setLocalOrderStatus,
 } from "@/lib/orders/local";
-import type { CreateOrderItem } from "@/lib/supabase/database.types";
+import { setDeviceCode } from "@/lib/db/prefs";
+import type {
+  CreateOrderItem,
+  Settings,
+} from "@/lib/supabase/database.types";
 
 const ITEMS: CreateOrderItem[] = [
   { product_name: "Jalebi", price_type: "kg", unit_price: 800, quantity: 0.5 },
@@ -25,8 +29,22 @@ async function clearDb() {
   });
 }
 
+/** Pins the business-day cutoff to midnight so the calendar-day tests below
+ * keep their original meaning; cutoff-specific tests set their own value. */
+async function setDayCutoff(cutoff: string) {
+  await db.settings.put({
+    id: 1,
+    shop_name: "Jalebi Point",
+    currency_symbol: "Rs",
+    token_prefix: "T-",
+    language: "en",
+    day_cutoff_time: cutoff,
+  } as Settings);
+}
+
 beforeEach(async () => {
   await clearDb();
+  await setDayCutoff("00:00");
   vi.useFakeTimers({ toFake: ["Date"] });
   // 2026-12-05 10:00 UTC = 15:00 Asia/Karachi on 2026-12-05
   vi.setSystemTime(new Date("2026-12-05T10:00:00.000Z"));
@@ -113,6 +131,61 @@ describe("createLocalOrder token counter", () => {
     const queued = await db.sync_queue.toArray();
     expect(queued).toHaveLength(2);
     expect(queued.every((q) => q.entity === "orders" && q.operation === "create")).toBe(true);
+  });
+});
+
+describe("business-day cutoff", () => {
+  it("order_date and the token counter follow the cutoff, not midnight", async () => {
+    await setDayCutoff("04:00");
+
+    // 2026-12-05 22:30 UTC = 03:30 PKT on Dec 6 -> still business date Dec 5.
+    vi.setSystemTime(new Date("2026-12-05T22:30:00.000Z"));
+    const beforeCutoff = await createLocalOrder(ITEMS);
+    expect(beforeCutoff.ok && beforeCutoff.order.order_date).toBe("2026-12-05");
+    expect(beforeCutoff.ok && beforeCutoff.order.token_number).toBe(1);
+
+    // 2026-12-05 23:00:30 UTC = 04:00:30 PKT on Dec 6 -> business date Dec 6.
+    vi.setSystemTime(new Date("2026-12-05T23:00:30.000Z"));
+    const afterCutoff = await createLocalOrder(ITEMS);
+    expect(afterCutoff.ok && afterCutoff.order.order_date).toBe("2026-12-06");
+    expect(afterCutoff.ok && afterCutoff.order.token_number).toBe(1);
+  });
+});
+
+describe("device codes", () => {
+  it("device codes A and B each get token 1 on the same business date", async () => {
+    await setDeviceCode("a");
+    const first = await createLocalOrder(ITEMS);
+    expect(first.ok && first.order.token_number).toBe(1);
+    expect(first.ok && first.order.device_code).toBe("A");
+
+    await setDeviceCode("B");
+    const second = await createLocalOrder(ITEMS_PLATE);
+    expect(second.ok && second.order.token_number).toBe(1);
+    expect(second.ok && second.order.device_code).toBe("B");
+    expect(second.ok && second.order.order_date).toBe(
+      first.ok ? first.order.order_date : "",
+    );
+
+    // Separate counter rows per (business date, device code).
+    const counters = await db.kv
+      .where("key")
+      .startsWith("token_counter:")
+      .toArray();
+    expect(counters).toHaveLength(2);
+  });
+
+  it("the same device code keeps incrementing its own counter", async () => {
+    await setDeviceCode("A");
+    await createLocalOrder(ITEMS);
+    await setDeviceCode(null);
+    const other = await createLocalOrder(ITEMS_PLATE);
+    expect(other.ok && other.order.token_number).toBe(1);
+    expect(other.ok && other.order.device_code).toBeNull();
+
+    await setDeviceCode("A");
+    const again = await createLocalOrder(ITEMS);
+    expect(again.ok && again.order.token_number).toBe(2);
   });
 });
 

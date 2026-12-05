@@ -1,4 +1,8 @@
-import { karachiDateKey } from "./dates";
+import {
+  DEFAULT_DAY_CUTOFF,
+  karachiDateKey,
+  normalizeDayCutoff,
+} from "./dates";
 import { db } from "./local-db";
 
 export const DEVICE_CODE_KEY = "device_code";
@@ -24,9 +28,15 @@ export const DEFAULT_PRINT_PREFS: PrintPrefs = {
   paperWidth: "80mm",
 };
 
-/** Key of the daily token counter for one Asia/Karachi date. */
-export function tokenCounterKey(dateKey: string = karachiDateKey()) {
-  return `token_counter:${dateKey}`;
+/**
+ * Key of the daily token counter for one business date and device code, so
+ * two coded devices each keep their own count and both can start at 1.
+ */
+export function tokenCounterKey(
+  dateKey: string = karachiDateKey(),
+  deviceCode: string | null = null,
+) {
+  return `token_counter:${dateKey}:${deviceCode ?? ""}`;
 }
 
 /** The optional device code saved on this device only, or null. */
@@ -38,14 +48,28 @@ export async function getDeviceCode(): Promise<string | null> {
     : null;
 }
 
-/** Saves (or clears) the device code. Stored in Dexie, never sent to Supabase settings. */
+/** Saves (or clears) the device code, always stored uppercase. Device-local, never synced. */
 export async function setDeviceCode(code: string | null) {
-  const value = code?.trim() || null;
+  const value = code?.trim().toUpperCase() || null;
 
   if (value === null) {
     await db.kv.delete(DEVICE_CODE_KEY);
   } else {
     await db.kv.put({ key: DEVICE_CODE_KEY, value });
+  }
+}
+
+/**
+ * The business-day cutoff ("HH:MM", Asia/Karachi) from the cached settings
+ * row, so order dates and token counters work offline. Defaults to 04:00.
+ */
+export async function getDayCutoffTime(): Promise<string> {
+  try {
+    const row = await db.settings.get(1);
+
+    return normalizeDayCutoff(row?.day_cutoff_time);
+  } catch {
+    return DEFAULT_DAY_CUTOFF;
   }
 }
 

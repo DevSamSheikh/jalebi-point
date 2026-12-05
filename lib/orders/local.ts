@@ -1,8 +1,12 @@
 "use client";
 
-import { karachiDateKey } from "@/lib/db/dates";
+import { businessDateKey } from "@/lib/db/dates";
 import { db } from "@/lib/db/local-db";
-import { getDeviceCode, tokenCounterKey } from "@/lib/db/prefs";
+import {
+  getDayCutoffTime,
+  getDeviceCode,
+  tokenCounterKey,
+} from "@/lib/db/prefs";
 import type {
   CreateOrderItem,
   Order,
@@ -22,7 +26,7 @@ export type LocalOrders = {
  * outside the recent window, so the Orders page never hides an open token.
  */
 export async function getLocalOrders(limit = 50): Promise<LocalOrders> {
-  const todayKey = karachiDateKey();
+  const todayKey = businessDateKey(new Date(), await getDayCutoffTime());
 
   const [recent, today, pending] = await Promise.all([
     db.orders.orderBy("created_at").reverse().limit(limit).toArray(),
@@ -95,11 +99,11 @@ export async function createLocalOrder(
   try {
     return await db.transaction(
       "rw",
-      [db.orders, db.order_items, db.sync_queue, db.kv],
+      [db.orders, db.order_items, db.sync_queue, db.kv, db.settings],
       async () => {
-        const orderDate = karachiDateKey();
+        const orderDate = businessDateKey(new Date(), await getDayCutoffTime());
         const deviceCode = await getDeviceCode();
-        const counterKey = tokenCounterKey(orderDate);
+        const counterKey = tokenCounterKey(orderDate, deviceCode);
 
         const counterRow = await db.kv.get(counterKey);
         const storedLast =

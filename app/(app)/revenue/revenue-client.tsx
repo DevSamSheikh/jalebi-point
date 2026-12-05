@@ -66,10 +66,10 @@ import {
   deleteExpense,
   updateExpense,
 } from "@/lib/expenses/local";
+import { businessDateKey } from "@/lib/db/dates";
 import {
   formatMoney,
   formatOrderItemQuantity,
-  karachiDateKey,
 } from "@/lib/orders/format";
 import {
   type RevenueData,
@@ -224,7 +224,7 @@ export function RevenueClient({
   dataVersion,
 }: RevenueClientProps) {
   const { t } = useTranslation();
-  const { currencySymbol } = useShopSettings();
+  const { currencySymbol, dayCutoffTime } = useShopSettings();
   const [period, setPeriod] = useState<TimePeriod>(initialPeriod);
   const [data, setData] = useState<RevenueData>(initialData);
   const [customRange, setCustomRange] = useState<RevenueRange | null>(null);
@@ -239,7 +239,7 @@ export function RevenueClient({
     title: "",
     amount: "",
     category: "Ingredients",
-    expenseDate: karachiDateKey(),
+    expenseDate: businessDateKey(new Date(), dayCutoffTime),
   });
   const [isSavingExpense, setIsSavingExpense] = useState(false);
   const [expenseError, setExpenseError] = useState<string | null>(null);
@@ -250,7 +250,10 @@ export function RevenueClient({
   const pendingExpenseIds = usePendingSyncIds("expenses");
 
   const requestId = useRef(0);
-  const todayKey = useMemo(() => karachiDateKey(), []);
+  const todayKey = useMemo(
+    () => businessDateKey(new Date(), dayCutoffTime),
+    [dayCutoffTime],
+  );
 
   useEffect(() => {
     if (!successMessage) {
@@ -350,7 +353,7 @@ export function RevenueClient({
       title: "",
       amount: "",
       category: "Ingredients",
-      expenseDate: karachiDateKey(),
+      expenseDate: businessDateKey(new Date(), dayCutoffTime),
     });
     setExpenseError(null);
     setExpenseDialogOpen(true);
@@ -538,10 +541,10 @@ export function RevenueClient({
             <span className="size-1.5 rounded-full bg-orange-500" />
             {t("revenue.badge")}
           </span>
-          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-stone-900 sm:mt-3 sm:text-3xl sm:text-4xl lg:text-[2.75rem]">
+          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-stone-900 sm:mt-3 sm:text-4xl lg:text-[2.75rem]">
             {t("revenue.title")}
           </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-stone-600 sm:text-base sm:text-lg">
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-stone-600 sm:text-lg">
             {t("revenue.subtitle")}
           </p>
         </div>
@@ -622,7 +625,7 @@ export function RevenueClient({
                 </p>
               </div>
               <p
-                className={`mt-3 text-base leading-tight font-extrabold tracking-tight break-words tabular-nums sm:text-xl lg:text-2xl ${card.valueClass}`}
+                className={`mt-3 text-base leading-tight font-extrabold tracking-tight wrap-break-word tabular-nums sm:text-xl lg:text-2xl ${card.valueClass}`}
               >
                 {card.value}
               </p>
@@ -639,10 +642,10 @@ export function RevenueClient({
         <section className="rounded-xl border border-orange-100 bg-white p-3 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-4 lg:p-6 lg:col-span-2">
           <div className="flex flex-wrap items-start justify-between gap-2 sm:gap-3">
             <div>
-              <h2 className="text-sm font-bold text-stone-900 sm:text-base sm:text-lg">
+              <h2 className="text-sm font-bold text-stone-900 sm:text-lg">
                 {t("revenue.dailySales")}
               </h2>
-              <p className="mt-0.5 text-[11px] font-semibold text-stone-500 sm:text-xs sm:text-sm">
+              <p className="mt-0.5 text-[11px] font-semibold text-stone-500 sm:text-sm">
                 {t("revenue.salesVsExpenses", { range: rangeLabel })}
               </p>
             </div>
@@ -730,7 +733,7 @@ export function RevenueClient({
 
         {/* Top products */}
         <section className="rounded-xl border border-orange-100 bg-white p-3 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-4 lg:p-6">
-          <h2 className="text-sm font-bold text-stone-900 sm:text-base sm:text-lg">
+          <h2 className="text-sm font-bold text-stone-900 sm:text-lg">
             {t("revenue.topProducts")}
           </h2>
 
@@ -742,7 +745,7 @@ export function RevenueClient({
               <p className="mt-3 text-sm font-bold text-stone-900">
                 {t("revenue.noProductsSold")}
               </p>
-              <p className="mt-1 max-w-[14rem] text-xs leading-5 font-semibold text-stone-500">
+              <p className="mt-1 max-w-56 text-xs leading-5 font-semibold text-stone-500">
                 {t("revenue.topProductsHint")}
               </p>
             </div>
@@ -790,10 +793,10 @@ export function RevenueClient({
       <section className="mt-4 rounded-xl border border-orange-100 bg-white p-3 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-4 lg:p-6">
         <div className="flex items-center justify-between gap-2 sm:gap-3">
           <div className="min-w-0">
-            <h2 className="text-sm font-bold text-stone-900 sm:text-base sm:text-lg">
+            <h2 className="text-sm font-bold text-stone-900 sm:text-lg">
               {t("revenue.expenses")}
             </h2>
-            <p className="mt-0.5 text-[11px] font-semibold text-stone-500 sm:text-xs sm:text-sm">
+            <p className="mt-0.5 text-[11px] font-semibold text-stone-500 sm:text-sm">
               {expenses.length > 0
                 ? `${t(
                     expenses.length === 1
@@ -1200,7 +1203,7 @@ export function RevenueClient({
         </DialogContent>
       </Dialog>
 
-      <div className="pointer-events-none fixed inset-x-4 bottom-32 z-40 flex flex-col items-center gap-2 sm:inset-x-auto sm:end-6 sm:bottom-28 sm:items-end">
+      <div className="pointer-events-none fixed inset-x-4 bottom-32 z-40 flex flex-col items-center gap-2 sm:inset-x-auto sm:inset-e-6 sm:bottom-28 sm:items-end">
         {successMessage ? (
           <div
             role="status"

@@ -1,3 +1,7 @@
+import {
+  karachiDateKey,
+  shiftDateKey,
+} from "@/lib/db/dates";
 import { roundMoney } from "@/lib/orders/format";
 import type {
   Expense,
@@ -43,29 +47,10 @@ export type RevenueData = {
   endKey: string;
 };
 
-const karachiDateFormatter = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Asia/Karachi",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
 function parseDateKey(key: string) {
   const [year, month, day] = key.split("-").map(Number);
 
   return new Date(Date.UTC(year, month - 1, day));
-}
-
-function shiftDateKey(key: string, days: number) {
-  const date = parseDateKey(key);
-  date.setUTCDate(date.getUTCDate() + days);
-
-  return date.toISOString().slice(0, 10);
-}
-
-/** The Asia/Karachi calendar date as YYYY-MM-DD. */
-function karachiDateKey(date: Date = new Date()) {
-  return karachiDateFormatter.format(date);
 }
 
 function isDateKey(value: string) {
@@ -75,10 +60,15 @@ function isDateKey(value: string) {
   );
 }
 
-/** First and last Asia/Karachi day of the selected period. */
+/**
+ * First and last business day of the selected period. `todayKey` is the
+ * current business date (Asia/Karachi minus the day cutoff); callers pass it
+ * so "today" follows the same rule as order_date everywhere else.
+ */
 export function getDateRange(
   period: TimePeriod,
   range?: RevenueRange,
+  todayKey: string = karachiDateKey(),
 ): RevenueRange {
   if (
     period === "custom" &&
@@ -90,8 +80,6 @@ export function getDateRange(
       ? { startKey: range.startKey, endKey: range.endKey }
       : { startKey: range.endKey, endKey: range.startKey };
   }
-
-  const todayKey = karachiDateKey();
 
   if (period === "week") {
     // Weeks run Monday to Sunday.

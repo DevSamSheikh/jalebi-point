@@ -36,6 +36,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       currencySymbol:
         settings?.currency_symbol?.trim() || defaultShopSettings.currencySymbol,
       tokenPrefix: settings?.token_prefix ?? defaultShopSettings.tokenPrefix,
+      dayCutoffTime:
+        settings?.day_cutoff_time ?? defaultShopSettings.dayCutoffTime,
     }),
     [settings],
   );

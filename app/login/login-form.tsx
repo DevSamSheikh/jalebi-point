@@ -33,7 +33,7 @@ export function LoginForm() {
         </label>
         <div className="relative">
           <Mail
-            className="pointer-events-none absolute top-1/2 start-3.5 size-5 -translate-y-1/2 text-stone-400"
+            className="pointer-events-none absolute top-1/2 inset-s-3.5 size-5 -translate-y-1/2 text-stone-400"
             aria-hidden="true"
           />
           <Input
@@ -59,7 +59,7 @@ export function LoginForm() {
         </label>
         <div className="relative">
           <Lock
-            className="pointer-events-none absolute top-1/2 start-3.5 size-5 -translate-y-1/2 text-stone-400"
+            className="pointer-events-none absolute top-1/2 inset-s-3.5 size-5 -translate-y-1/2 text-stone-400"
             aria-hidden="true"
           />
           <Input

@@ -11,9 +11,13 @@ import type {
   OrderItem,
 } from "@/lib/supabase/database.types";
 
-import { karachiDateKey, recentStartKey } from "./dates";
+import { businessDateKey, recentStartKey } from "./dates";
 import { db, isFailedSyncItem, type SyncQueueItem } from "./local-db";
-import { getDeviceCode, tokenCounterKey } from "./prefs";
+import {
+  getDayCutoffTime,
+  getDeviceCode,
+  tokenCounterKey,
+} from "./prefs";
 
 /** The row id a queued write refers to, across payload shapes. */
 function queuePayloadId(item: SyncQueueItem): string | undefined {
@@ -135,7 +139,10 @@ async function pullFromSupabase() {
       .filter((id): id is string => !!id),
   );
 
-  const deviceCode = await getDeviceCode();
+  const [deviceCode, dayCutoff] = await Promise.all([
+    getDeviceCode(),
+    getDayCutoffTime(),
+  ]);
 
   // Detect stale sync queue items that reference data no longer on server
   const staleQueueItems: SyncQueueItem[] = [];
@@ -210,8 +217,9 @@ async function pullFromSupabase() {
         }
 
         // A cleared phone must never repeat a token number: raise the local
-        // counter to the highest token the server has for today + this device.
-        const todayKey = karachiDateKey();
+        // counter to the highest token the server has for the current
+        // business date + this device code.
+        const todayKey = businessDateKey(new Date(), dayCutoff);
         const serverMax = orders.data.reduce(
           (max, order) =>
             order.order_date === todayKey &&
@@ -222,7 +230,7 @@ async function pullFromSupabase() {
         );
 
         if (serverMax > 0) {
-          const key = tokenCounterKey(todayKey);
+          const key = tokenCounterKey(todayKey, deviceCode);
           const row = await db.kv.get(key);
           const current =
             typeof row?.value === "number" ? row.value : 0;

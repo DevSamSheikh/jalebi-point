@@ -89,7 +89,7 @@ function ProductCard({
         {formatMoney(product.price, currencySymbol)}
       </p>
       {active && (
-        <span className="absolute end-3 top-3 rounded-full bg-orange-600 px-2.5 py-1 text-xs font-bold text-white">
+        <span className="absolute inset-e-3 top-3 rounded-full bg-orange-600 px-2.5 py-1 text-xs font-bold text-white">
           {lineCount}
         </span>
       )}
@@ -470,7 +470,7 @@ export function GenerateTokenClient({
 
             <div className="mt-1 border-t border-dashed border-black pt-2">
               <div className="flex items-baseline justify-between text-sm font-bold">
-                <span className="tracking-[0.1em] uppercase">
+                <span className="tracking-widest uppercase">
                   {t("order.total")}
                 </span>
                 <span className="tabular-nums">

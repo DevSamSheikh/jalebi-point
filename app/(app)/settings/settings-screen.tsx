@@ -11,12 +11,14 @@ export function SettingsScreen() {
     currencySymbol:
       settings?.currency_symbol ?? defaultShopSettings.currencySymbol,
     tokenPrefix: settings?.token_prefix ?? defaultShopSettings.tokenPrefix,
+    dayCutoffTime:
+      settings?.day_cutoff_time ?? defaultShopSettings.dayCutoffTime,
   };
 
   // Remount once the cached row arrives so the form shows saved values.
   return (
     <SettingsClient
-      key={`${initialSettings.shopName}|${initialSettings.currencySymbol}|${initialSettings.tokenPrefix}`}
+      key={`${initialSettings.shopName}|${initialSettings.currencySymbol}|${initialSettings.tokenPrefix}|${initialSettings.dayCutoffTime}`}
       initialSettings={initialSettings}
     />
   );

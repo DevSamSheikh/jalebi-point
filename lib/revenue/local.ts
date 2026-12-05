@@ -1,6 +1,8 @@
 "use client";
 
+import { businessDateKey } from "@/lib/db/dates";
 import { db } from "@/lib/db/local-db";
+import { getDayCutoffTime } from "@/lib/db/prefs";
 
 import {
   computeRevenueData,
@@ -16,7 +18,12 @@ export async function getRevenueData(
   period: TimePeriod,
   range?: RevenueRange,
 ): Promise<RevenueData> {
-  const { startKey, endKey } = getDateRange(period, range);
+  const dayCutoff = await getDayCutoffTime();
+  const { startKey, endKey } = getDateRange(
+    period,
+    range,
+    businessDateKey(new Date(), dayCutoff),
+  );
 
   try {
     const orders = await db.orders

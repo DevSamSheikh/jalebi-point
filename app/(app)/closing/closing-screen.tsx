@@ -7,7 +7,8 @@ import { LocalLoading } from "@/components/local-loading";
 import type { ClosingDay } from "@/lib/closing/compute";
 import { getClosingDay, getClosingHistory } from "@/lib/closing/local";
 import { useLocalDataVersion } from "@/lib/db/hooks";
-import { karachiDateKey } from "@/lib/orders/format";
+import { businessDateKey } from "@/lib/db/dates";
+import { getDayCutoffTime } from "@/lib/db/prefs";
 import type { DailyClosing } from "@/lib/supabase/database.types";
 
 export function ClosingScreen() {
@@ -21,7 +22,9 @@ export function ClosingScreen() {
     let active = true;
 
     void Promise.all([
-      getClosingDay(karachiDateKey()),
+      getDayCutoffTime().then((cutoff) =>
+        getClosingDay(businessDateKey(new Date(), cutoff)),
+      ),
       getClosingHistory(),
     ]).then(([day, history]) => {
       if (active) {

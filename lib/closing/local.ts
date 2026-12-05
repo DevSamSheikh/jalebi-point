@@ -1,8 +1,10 @@
 "use client";
 
 import { db } from "@/lib/db/local-db";
+import { businessDateKey } from "@/lib/db/dates";
+import { getDayCutoffTime } from "@/lib/db/prefs";
 import { newId } from "@/lib/orders/local";
-import { karachiDateKey, roundMoney } from "@/lib/orders/format";
+import { roundMoney } from "@/lib/orders/format";
 import type { DailyClosing } from "@/lib/supabase/database.types";
 
 import {
@@ -19,7 +21,7 @@ export async function getClosingDay(
 ): Promise<ClosingDay> {
   const dateKey = DATE_KEY_PATTERN.test(dateKeyInput)
     ? dateKeyInput
-    : karachiDateKey();
+    : businessDateKey(new Date(), await getDayCutoffTime());
 
   const orders = await db.orders.where("order_date").equals(dateKey).toArray();
   const expenses = await db.expenses
@@ -71,11 +73,12 @@ export async function saveLocalClosing(
   openingCash: number,
   countedCash: number,
 ): Promise<SaveClosingResult> {
+  const dayCutoff = await getDayCutoffTime();
   const dateKey = DATE_KEY_PATTERN.test(dateKeyInput)
     ? dateKeyInput
-    : karachiDateKey();
+    : businessDateKey(new Date(), dayCutoff);
 
-  if (dateKey > karachiDateKey()) {
+  if (dateKey > businessDateKey(new Date(), dayCutoff)) {
     return { ok: false, message: "A future date cannot be closed." };
   }
 

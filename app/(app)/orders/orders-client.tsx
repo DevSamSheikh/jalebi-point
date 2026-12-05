@@ -38,11 +38,11 @@ import { syncNow } from "@/lib/db/sync";
 import { usePendingSyncOrderIds } from "@/lib/db/hooks";
 import { translateServerMessage } from "@/lib/i18n/server-messages";
 import { setLocalOrderStatus } from "@/lib/orders/local";
+import { businessDateKey } from "@/lib/db/dates";
 import {
   formatMoney,
   formatOrderDateTime,
   formatQuantity,
-  karachiDateKey,
 } from "@/lib/orders/format";
 import type { Order, OrderItem } from "@/lib/supabase/database.types";
 
@@ -89,7 +89,8 @@ export function OrdersClient({
   loadError,
 }: OrdersClientProps) {
   const { t } = useTranslation();
-  const { currencySymbol, shopName, tokenPrefix } = useShopSettings();
+  const { currencySymbol, shopName, tokenPrefix, dayCutoffTime } =
+    useShopSettings();
   const [filter, setFilter] = useState<OrderFilter>("today");
   const [query, setQuery] = useState("");
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
@@ -108,9 +109,9 @@ export function OrdersClient({
 
   const visibleOrders = useMemo(() => {
     const search = query.trim().toLowerCase();
-    // Read the Karachi date inside the memo so an always-open PWA rolls over
-    // to the new day on the next data refresh instead of pinning midnight.
-    const todayKey = karachiDateKey();
+    // Read the business date inside the memo so an always-open PWA rolls
+    // over to the new day on the next data refresh instead of pinning it.
+    const todayKey = businessDateKey(new Date(), dayCutoffTime);
 
     return orders.filter((order) => {
       const matchesFilter =
@@ -142,7 +143,7 @@ export function OrdersClient({
         item.product_name.toLowerCase().includes(search),
       );
     });
-  }, [orders, itemsByOrderId, filter, query, tokenPrefix]);
+  }, [orders, itemsByOrderId, filter, query, tokenPrefix, dayCutoffTime]);
 
   const selectedOrder = orders.find((order) => order.id === selectedOrderId);
   const selectedItems = selectedOrderId ? itemsByOrderId[selectedOrderId] ?? [] : [];
@@ -412,7 +413,7 @@ export function OrdersClient({
       <div className="mt-4 flex items-center gap-2">
         <div className="relative min-w-0 flex-1">
           <Search
-            className="pointer-events-none absolute top-1/2 start-3.5 size-4 -translate-y-1/2 text-stone-400"
+            className="pointer-events-none absolute top-1/2 inset-s-3.5 size-4 -translate-y-1/2 text-stone-400"
             aria-hidden="true"
           />
           <Input
@@ -428,7 +429,7 @@ export function OrdersClient({
               type="button"
               onClick={() => setQuery("")}
               aria-label={t("orders.clearSearch")}
-              className="absolute top-1/2 end-0.5 flex size-10 -translate-y-1/2 items-center justify-center rounded-lg text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+              className="absolute top-1/2 inset-e-0.5 flex size-10 -translate-y-1/2 items-center justify-center rounded-lg text-stone-400 hover:bg-stone-100 hover:text-stone-700"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
@@ -438,7 +439,7 @@ export function OrdersClient({
         <div
           role="group"
           aria-label={t("orders.filterAria")}
-          className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] sm:flex-none [&::-webkit-scrollbar]:hidden"
+          className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto scrollbar-none sm:flex-none [&::-webkit-scrollbar]:hidden"
         >
           {filters.map(({ id, labelKey }) => {
             const isActive = filter === id;
@@ -513,7 +514,7 @@ export function OrdersClient({
         ) : null}
       </div>
 
-      <div className="pointer-events-none fixed inset-x-4 bottom-32 z-40 flex flex-col items-center gap-2 sm:inset-x-auto sm:end-6 sm:bottom-28 sm:items-end">
+      <div className="pointer-events-none fixed inset-x-4 bottom-32 z-40 flex flex-col items-center gap-2 sm:inset-x-auto sm:inset-e-6 sm:bottom-28 sm:items-end">
         {successMessage ? (
           <div
             role="status"

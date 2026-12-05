@@ -10,6 +10,7 @@ const MAX_SHOP_NAME = 60;
 const MAX_CURRENCY_SYMBOL = 5;
 const MAX_TOKEN_PREFIX = 6;
 const MIN_PASSWORD_LENGTH = 8;
+const DAY_CUTOFF_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export async function getSettings(): Promise<Settings | null> {
   const supabase = await createClient();
@@ -55,6 +56,7 @@ export type UpdateSettingsInput = {
   shopName: string;
   currencySymbol: string;
   tokenPrefix: string;
+  dayCutoffTime: string;
 };
 
 export type SettingsActionResult =
@@ -67,6 +69,7 @@ export async function updateSettings(
   const shopName = input.shopName.trim();
   const currencySymbol = input.currencySymbol.trim();
   const tokenPrefix = input.tokenPrefix.trim();
+  const dayCutoffTime = input.dayCutoffTime.trim();
 
   if (!shopName || shopName.length > MAX_SHOP_NAME) {
     return {
@@ -93,11 +96,23 @@ export async function updateSettings(
     return { ok: false, message: "Token prefix cannot contain spaces." };
   }
 
+  if (!DAY_CUTOFF_PATTERN.test(dayCutoffTime)) {
+    return {
+      ok: false,
+      message: "Business day end time must be a valid HH:MM time.",
+    };
+  }
+
   const supabase = await createClient();
 
   const { data, error } = await supabase
     .from("settings")
-    .update({ shop_name: shopName, currency_symbol: currencySymbol, token_prefix: tokenPrefix })
+    .update({
+      shop_name: shopName,
+      currency_symbol: currencySymbol,
+      token_prefix: tokenPrefix,
+      day_cutoff_time: dayCutoffTime,
+    })
     .eq("id", 1)
     .select()
     .single();

@@ -54,7 +54,7 @@ function SheetDialog({
         <button
           onClick={onClose}
           aria-label={t("common.close")}
-          className="absolute end-2 top-2 grid size-11 place-items-center rounded-full text-stone-500 hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+          className="absolute inset-e-2 top-2 grid size-11 place-items-center rounded-full text-stone-500 hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
         >
           <X className="size-5" />
         </button>

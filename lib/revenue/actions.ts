@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { businessDateKey } from "@/lib/db/dates";
 
 import {
   computeRevenueData,
@@ -24,7 +25,18 @@ export async function getRevenueData(
   range?: RevenueRange,
 ) {
   const supabase = await createClient();
-  const { startKey, endKey } = getDateRange(period, range);
+
+  const { data: settingsRow } = await supabase
+    .from("settings")
+    .select("day_cutoff_time")
+    .eq("id", 1)
+    .maybeSingle();
+
+  const { startKey, endKey } = getDateRange(
+    period,
+    range,
+    businessDateKey(new Date(), settingsRow?.day_cutoff_time),
+  );
 
   // Sales count every order that was not cancelled.
   const { data: orders, error: ordersError } = await supabase

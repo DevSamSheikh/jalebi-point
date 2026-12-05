@@ -10,6 +10,8 @@ export type PriceType = "kg" | "plate";
 
 export type OrderStatus = "pending" | "served" | "cancelled";
 
+export type OrderType = "dine-in" | "takeaway";
+
 /** One item passed to the create_order database function. */
 export type CreateOrderItem = {
   product_name: string;
@@ -41,6 +43,7 @@ export type SyncOrderArgs = {
     order_date: string;
     device_code: string | null;
     status: OrderStatus;
+    order_type: OrderType;
     created_at: string;
     served_at: string | null;
   };
@@ -96,6 +99,7 @@ export type Database = {
           device_code: string | null;
           total_amount: number;
           status: OrderStatus;
+          order_type: OrderType;
           created_at: string;
           served_at: string | null;
           status_changed_at: string | null;
@@ -107,6 +111,7 @@ export type Database = {
           device_code?: string | null;
           total_amount: number;
           status?: OrderStatus;
+          order_type?: OrderType;
           created_at?: string;
           served_at?: string | null;
           status_changed_at?: string | null;
@@ -118,6 +123,7 @@ export type Database = {
           device_code?: string | null;
           total_amount?: number;
           status?: OrderStatus;
+          order_type?: OrderType;
           created_at?: string;
           served_at?: string | null;
           status_changed_at?: string | null;

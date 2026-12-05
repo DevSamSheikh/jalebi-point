@@ -1,6 +1,7 @@
 import type {
   Order,
   OrderItem,
+  OrderType,
   PriceType,
   Product,
 } from "@/lib/supabase/database.types";
@@ -42,6 +43,7 @@ export type CompletedOrder = {
   deviceCode: string | null;
   createdAt: string;
   totalAmount: number;
+  orderType: OrderType;
   lines: ReceiptLine[];
 };
 

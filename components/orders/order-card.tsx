@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronRight, Clock, Loader2, X } from "lucide-react";
+import { Check, ChevronRight, Clock, Loader2, ShoppingBag, UtensilsCrossed, X } from "lucide-react";
 
 import { useTranslation } from "@/components/language-provider";
 import { OrderStatusBadge } from "@/components/orders/order-status-badge";
@@ -77,7 +77,22 @@ export function OrderCard({
                 {t("sync.waiting")}
               </span>
             ) : null}
-            <OrderStatusBadge status={order.status} />
+            <div className="flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2.5 py-1 text-[10px] font-bold tracking-[0.08em] text-orange-700 uppercase">
+                {order.order_type === "dine-in" ? (
+                  <>
+                    <UtensilsCrossed className="size-3" aria-hidden="true" />
+                    {t("order.dineIn")}
+                  </>
+                ) : (
+                  <>
+                    <ShoppingBag className="size-3" aria-hidden="true" />
+                    {t("order.takeaway")}
+                  </>
+                )}
+              </span>
+              <OrderStatusBadge status={order.status} />
+            </div>
           </div>
         </div>
 

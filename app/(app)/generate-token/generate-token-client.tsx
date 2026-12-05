@@ -225,7 +225,7 @@ export function GenerateTokenClient({
       };
     });
 
-    const result = await createLocalOrder(items);
+    const result = await createLocalOrder(items, orderType);
 
     setIsSaving(false);
 
@@ -236,6 +236,7 @@ export function GenerateTokenClient({
         deviceCode: result.order.device_code,
         createdAt: result.order.created_at,
         totalAmount: result.order.total_amount,
+        orderType: orderType,
         lines: lines.map((line) => ({
           name: line.product.name,
           nameUr: line.product.name_ur,
@@ -442,6 +443,9 @@ export function GenerateTokenClient({
                   { count: completedOrder.lines.length },
                 )}
               </p>
+              <p className="mt-1 text-[10px] font-bold uppercase">
+                {completedOrder.orderType === "dine-in" ? t("order.dineIn") : t("order.takeaway")}
+              </p>
             </div>
 
             <div className="mt-1 divide-y divide-dashed">
@@ -525,6 +529,9 @@ export function GenerateTokenClient({
                     : "print.itemMany",
                   { count: completedOrder.lines.length },
                 )}
+              </p>
+              <p className="mt-1 text-[10px] font-bold uppercase">
+                {completedOrder.orderType === "dine-in" ? t("order.dineIn") : t("order.takeaway")}
               </p>
             </div>
 

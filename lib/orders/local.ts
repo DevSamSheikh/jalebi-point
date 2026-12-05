@@ -7,6 +7,7 @@ import type {
   CreateOrderItem,
   Order,
   OrderItem,
+  OrderType,
 } from "@/lib/supabase/database.types";
 import type { CreateOrderResult } from "@/lib/orders/types";
 
@@ -82,6 +83,7 @@ export function newId() {
  */
 export async function createLocalOrder(
   items: CreateOrderItem[],
+  orderType: OrderType = "takeaway",
 ): Promise<CreateOrderResult> {
   if (!Array.isArray(items) || items.length === 0) {
     return {
@@ -144,6 +146,7 @@ export async function createLocalOrder(
             0,
           ),
           status: "pending",
+          order_type: orderType,
           created_at: createdAt,
           served_at: null,
           status_changed_at: null,

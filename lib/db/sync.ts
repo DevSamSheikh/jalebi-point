@@ -332,6 +332,7 @@ async function pushQueue() {
             order_date: payload.order.order_date,
             device_code: payload.order.device_code ?? null,
             status: payload.order.status,
+            order_type: payload.order.order_type,
             created_at: payload.order.created_at,
             served_at: payload.order.served_at ?? null,
           },

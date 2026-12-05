@@ -317,6 +317,15 @@ export function OrdersClient({
                 </span>
                 <OrderStatusBadge status={selectedOrder.status} />
               </div>
+
+              <div className="flex items-center justify-between text-sm">
+                <span className="font-semibold text-stone-600">
+                  {t("order.orderType")}
+                </span>
+                <span className="font-semibold text-stone-900">
+                  {selectedOrder.order_type === "dine-in" ? t("order.dineIn") : t("order.takeaway")}
+                </span>
+              </div>
             </div>
           </header>
 

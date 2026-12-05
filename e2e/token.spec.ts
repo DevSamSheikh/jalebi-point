@@ -58,6 +58,9 @@ test.describe("generate token", () => {
     await page.getByRole("button", { name: /add to order/i }).click();
     await addAndGenerate(page);
     await expectTwoReceipts(page);
+    // Verify order type is shown on receipts
+    const customerReceipt = page.locator(".thermal-receipt .receipt-page").first();
+    await expect(customerReceipt).toContainText(/take away|dine in/i);
     await page.getByRole("button", { name: /new order/i }).click();
   });
 

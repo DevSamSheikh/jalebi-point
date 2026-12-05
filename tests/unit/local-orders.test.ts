@@ -153,21 +153,24 @@ describe("business-day cutoff", () => {
 });
 
 describe("device codes", () => {
-  it("device codes A and B each get token 1 on the same business date", async () => {
+  it("changing the device code mid-day never restarts the count", async () => {
     await setDeviceCode("a");
     const first = await createLocalOrder(ITEMS);
     expect(first.ok && first.order.token_number).toBe(1);
     expect(first.ok && first.order.device_code).toBe("A");
 
+    // The code is just a label for clash detection: the same device keeps
+    // counting up on the same business date, whatever code is set.
     await setDeviceCode("B");
     const second = await createLocalOrder(ITEMS_PLATE);
-    expect(second.ok && second.order.token_number).toBe(1);
+    expect(second.ok && second.order.token_number).toBe(2);
     expect(second.ok && second.order.device_code).toBe("B");
     expect(second.ok && second.order.order_date).toBe(
       first.ok ? first.order.order_date : "",
     );
 
-    // Separate counter rows per (business date, device code).
+    // Separate counter rows per (business date, device code) are still
+    // written for the server-side clash check.
     const counters = await db.kv
       .where("key")
       .startsWith("token_counter:")
@@ -175,17 +178,19 @@ describe("device codes", () => {
     expect(counters).toHaveLength(2);
   });
 
-  it("the same device code keeps incrementing its own counter", async () => {
+  it("setting and removing the device code continues the same count", async () => {
     await setDeviceCode("A");
-    await createLocalOrder(ITEMS);
+    const first = await createLocalOrder(ITEMS);
+    expect(first.ok && first.order.token_number).toBe(1);
+
     await setDeviceCode(null);
     const other = await createLocalOrder(ITEMS_PLATE);
-    expect(other.ok && other.order.token_number).toBe(1);
+    expect(other.ok && other.order.token_number).toBe(2);
     expect(other.ok && other.order.device_code).toBeNull();
 
     await setDeviceCode("A");
     const again = await createLocalOrder(ITEMS);
-    expect(again.ok && again.order.token_number).toBe(2);
+    expect(again.ok && again.order.token_number).toBe(3);
   });
 });
 

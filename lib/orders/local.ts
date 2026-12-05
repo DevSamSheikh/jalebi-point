@@ -6,6 +6,7 @@ import {
   getDayCutoffTime,
   getDeviceCode,
   tokenCounterKey,
+  tokenHighWaterKey,
 } from "@/lib/db/prefs";
 import type {
   CreateOrderItem,
@@ -104,10 +105,14 @@ export async function createLocalOrder(
         const orderDate = businessDateKey(new Date(), await getDayCutoffTime());
         const deviceCode = await getDeviceCode();
         const counterKey = tokenCounterKey(orderDate, deviceCode);
+        const highWaterKey = tokenHighWaterKey(orderDate);
 
         const counterRow = await db.kv.get(counterKey);
         const storedLast =
           typeof counterRow?.value === "number" ? counterRow.value : 0;
+        const highWaterRow = await db.kv.get(highWaterKey);
+        const highWater =
+          typeof highWaterRow?.value === "number" ? highWaterRow.value : 0;
 
         // Never reuse a number: also look at orders already saved for today,
         // in case the counter was cleared but the orders are still here.
@@ -122,9 +127,30 @@ export async function createLocalOrder(
               : max,
           0,
         );
-        const tokenNumber = Math.max(storedLast, localMax) + 1;
+
+        // Offline with no local data at all, any number would be a guess:
+        // another device may already have used it today. Warn instead.
+        const offline =
+          typeof navigator !== "undefined" && navigator.onLine === false;
+        if (offline && storedLast === 0 && highWater === 0) {
+          const anyOrders = await db.orders.count();
+          if (anyOrders === 0) {
+            return {
+              ok: false as const,
+              message:
+                "Offline and this device has no saved orders yet. Connect to the internet once so token numbers continue safely, then try again.",
+            };
+          }
+        }
+
+        // The high-water mark spans every device code this device has used
+        // today, so setting, changing, or removing the code never restarts
+        // the count in the middle of a business day.
+        const tokenNumber =
+          Math.max(storedLast, highWater, localMax) + 1;
 
         await db.kv.put({ key: counterKey, value: tokenNumber });
+        await db.kv.put({ key: highWaterKey, value: tokenNumber });
 
         const orderId = newId();
         const createdAt = new Date().toISOString();

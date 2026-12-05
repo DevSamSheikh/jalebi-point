@@ -112,6 +112,9 @@ export function GenerateTokenClient({
   const [cartOpen, setCartOpen] = useState(false);
   const [orderType, setOrderType] = useState<OrderType>("takeaway");
   const [isSaving, setIsSaving] = useState(false);
+  // Ref guard: two taps in the same tick both see isSaving === false before
+  // React re-renders, so the state check alone cannot stop a double submit.
+  const isSavingRef = useRef(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [completedOrder, setCompletedOrder] = useState<CompletedOrder | null>(null);
   const printRef = useRef<HTMLDivElement>(null);
@@ -197,10 +200,11 @@ export function GenerateTokenClient({
   const picked = pickerId;
 
   async function handleGenerateToken() {
-    if (lines.length === 0 || isSaving) {
+    if (lines.length === 0 || isSaving || isSavingRef.current) {
       return;
     }
 
+    isSavingRef.current = true;
     primeTokenSound();
     setIsSaving(true);
     setSaveError(null);
@@ -227,6 +231,7 @@ export function GenerateTokenClient({
 
     const result = await createLocalOrder(items, orderType);
 
+    isSavingRef.current = false;
     setIsSaving(false);
 
     if (result.ok) {

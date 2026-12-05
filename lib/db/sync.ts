@@ -11,12 +11,17 @@ import type {
   OrderItem,
 } from "@/lib/supabase/database.types";
 
-import { businessDateKey, recentStartKey } from "./dates";
+import {
+  businessDateKey,
+  normalizeDayCutoff,
+  recentStartKey,
+} from "./dates";
 import { db, isFailedSyncItem, type SyncQueueItem } from "./local-db";
 import {
   getDayCutoffTime,
   getDeviceCode,
   tokenCounterKey,
+  tokenHighWaterKey,
 } from "./prefs";
 
 /** The row id a queued write refers to, across payload shapes. */
@@ -139,10 +144,16 @@ async function pullFromSupabase() {
       .filter((id): id is string => !!id),
   );
 
-  const [deviceCode, dayCutoff] = await Promise.all([
+  const [deviceCode, cachedCutoff] = await Promise.all([
     getDeviceCode(),
     getDayCutoffTime(),
   ]);
+  // Prefer the cutoff this pull just fetched: on a fresh install the local
+  // cache is still empty and the default would compute the wrong business
+  // date for today's counters.
+  const dayCutoff = normalizeDayCutoff(
+    settings.data?.day_cutoff_time || cachedCutoff,
+  );
 
   // Detect stale sync queue items that reference data no longer on server
   const staleQueueItems: SyncQueueItem[] = [];
@@ -238,6 +249,44 @@ async function pullFromSupabase() {
           if (serverMax > current) {
             await db.kv.put({ key, value: serverMax });
           }
+        }
+
+        // The per-date high-water mark tracks the highest number this
+        // device has issued today, across every device code it has used,
+        // so a code change never restarts the count. A device with no mark
+        // (fresh install, cleared data, reinstall) seeds it from the
+        // highest token the server has for the business date across ALL
+        // device codes — the same seed for every device, so two devices
+        // with the same code compute the same next number and clash
+        // deterministically. Forward-only, never backward.
+        const dateMax = orders.data.reduce(
+          (max, order) =>
+            order.order_date === todayKey
+              ? Math.max(max, order.token_number)
+              : max,
+          0,
+        );
+        const highWaterKey = tokenHighWaterKey(todayKey);
+        const highWaterRow = await db.kv.get(highWaterKey);
+        if (typeof highWaterRow?.value !== "number" && dateMax > 0) {
+          await db.kv.put({ key: highWaterKey, value: dateMax });
+        }
+
+        // Server data reset (or a genuinely empty day): when neither the
+        // server nor this device has any order for the current business
+        // date, drop today's counters so numbering restarts cleanly instead
+        // of leaving a permanent gap. Pending local orders keep their
+        // numbers, so they hold the count down here.
+        const ordersToday = await db.orders
+          .where("order_date")
+          .equals(todayKey)
+          .count();
+        if (ordersToday === 0) {
+          await db.kv
+            .where("key")
+            .startsWith(`token_counter:${todayKey}:`)
+            .delete();
+          await db.kv.delete(highWaterKey);
         }
       }
 

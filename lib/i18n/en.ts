@@ -59,6 +59,19 @@ export const en = {
   "settings.tokenPrefixHint":
     "Prefix for tokens and receipts, for example {example}.",
   "settings.preview": "Preview:",
+  "settings.deviceTitle": "This device",
+  "settings.deviceTitleHint":
+    "Token code used only on this device. Saved on this phone, never sent to Supabase.",
+  "settings.deviceCode": "Device code",
+  "settings.deviceCodeHint":
+    "Optional. When set, tokens show as {example} — for example A-12. Use a different code on each device.",
+  "settings.deviceCodePlaceholder": "e.g. A",
+  "settings.deviceSave": "Save device code",
+  "settings.deviceSaved": "Device code saved on this device.",
+  "settings.deviceSaveFailed":
+    "Could not save the device code. Please try again.",
+  "settings.deviceCodeInvalid":
+    "Use up to 10 letters, numbers, or dashes.",
   "settings.saveChanges": "Save changes",
   "settings.saving": "Saving...",
   "settings.changePassword": "Change owner password",
@@ -492,6 +505,9 @@ export const en = {
   "sync.pendingOne": "{count} waiting to sync",
   "sync.pendingMany": "{count} waiting to sync",
   "sync.lastSynced": "Last synced at {time}",
+  "sync.waiting": "Waiting to sync",
+  "sync.failed": "Some changes failed to sync. Tap Retry to try again.",
+  "sync.retry": "Retry",
   "order.orderType": "Order type",
   "order.dineIn": "Dine in",
   "order.takeaway": "Take away",

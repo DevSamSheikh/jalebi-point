@@ -14,7 +14,10 @@ import {
 
 import { useTranslation } from "@/components/language-provider";
 import { useOnlineStatus } from "@/components/offline-banner";
-import { useShopSettings } from "@/components/shop-settings-provider";
+import {
+  formatTokenNumber,
+  useShopSettings,
+} from "@/components/shop-settings-provider";
 import {
   OrderPanel,
   type OrderType,
@@ -31,7 +34,7 @@ import {
   type TokenLine,
 } from "@/components/token/cart-utils";
 import { Button } from "@/components/ui/button";
-import { createOrder } from "@/lib/orders/actions";
+import { createLocalOrder } from "@/lib/orders/local";
 import {
   formatOrderDateTime,
   formatReceiptQuantity,
@@ -222,7 +225,7 @@ export function GenerateTokenClient({
       };
     });
 
-    const result = await createOrder(items);
+    const result = await createLocalOrder(items);
 
     setIsSaving(false);
 
@@ -230,6 +233,7 @@ export function GenerateTokenClient({
       void syncNow();
       setCompletedOrder({
         tokenNumber: result.order.token_number,
+        deviceCode: result.order.device_code,
         createdAt: result.order.created_at,
         totalAmount: result.order.total_amount,
         lines: lines.map((line) => ({
@@ -303,6 +307,12 @@ export function GenerateTokenClient({
   }
 
   if (view === "success" && completedOrder) {
+    const tokenLabel = formatTokenNumber(
+      tokenPrefix,
+      completedOrder.tokenNumber,
+      completedOrder.deviceCode,
+    );
+
     return (
       <>
         <article className="mx-auto w-full max-w-md">
@@ -312,8 +322,7 @@ export function GenerateTokenClient({
                 <Receipt className="size-8" aria-hidden="true" />
               </span>
               <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-stone-900">
-                {tokenPrefix}
-                {completedOrder.tokenNumber}
+                {tokenLabel}
               </h1>
               <p className="mt-2 text-sm font-semibold text-stone-500">
                 {formatOrderDateTime(completedOrder.createdAt)}
@@ -402,8 +411,7 @@ export function GenerateTokenClient({
                 {t("print.token")}
               </p>
               <p className="text-4xl leading-tight font-bold">
-                {tokenPrefix}
-                {completedOrder.tokenNumber}
+                {tokenLabel}
               </p>
               <p className="mt-1 text-[10px]">
                 {formatOrderDateTime(completedOrder.createdAt)}
@@ -485,8 +493,7 @@ export function GenerateTokenClient({
                 {t("print.token")}
               </p>
               <p className="text-5xl leading-tight font-bold">
-                {tokenPrefix}
-                {completedOrder.tokenNumber}
+                {tokenLabel}
               </p>
               <p className="mt-1 text-[10px]">
                 {formatOrderDateTime(completedOrder.createdAt)}
@@ -545,7 +552,6 @@ export function GenerateTokenClient({
       total={totalAmount}
       busy={isSaving}
       error={saveError}
-      offline={!isOnline}
       inSheet={inSheet}
       orderType={orderType}
       onOrderTypeChange={setOrderType}

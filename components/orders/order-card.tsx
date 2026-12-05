@@ -21,6 +21,7 @@ type OrderCardProps = {
   items: OrderItem[];
   isUpdating: boolean;
   actionsDisabled: boolean;
+  notSynced?: boolean;
   onOpenReceipt: (order: Order) => void;
   onMarkServed: (order: Order) => void;
   onCancel: (order: Order) => void;
@@ -31,6 +32,7 @@ export function OrderCard({
   items,
   isUpdating,
   actionsDisabled,
+  notSynced = false,
   onOpenReceipt,
   onMarkServed,
   onCancel,
@@ -48,7 +50,11 @@ export function OrderCard({
         type="button"
         onClick={() => onOpenReceipt(order)}
         aria-label={t("order.viewReceipt", {
-          token: formatTokenNumber(tokenPrefix, order.token_number),
+          token: formatTokenNumber(
+            tokenPrefix,
+            order.token_number,
+            order.device_code,
+          ),
         })}
         className="group/order -m-2 flex flex-1 flex-col rounded-xl p-2 text-start transition-colors hover:bg-orange-50/40 focus-visible:ring-2 focus-visible:ring-orange-500/40 focus-visible:outline-none"
       >
@@ -58,10 +64,21 @@ export function OrderCard({
               {t("order.token")}
             </p>
             <p className="mt-1 font-serif text-[2.5rem] leading-none font-bold tracking-tight text-stone-900">
-              {formatTokenNumber(tokenPrefix, order.token_number)}
+              {formatTokenNumber(
+                tokenPrefix,
+                order.token_number,
+                order.device_code,
+              )}
             </p>
           </div>
-          <OrderStatusBadge status={order.status} />
+          <div className="flex flex-col items-end gap-1.5">
+            {notSynced ? (
+              <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-bold tracking-[0.08em] text-amber-800 uppercase">
+                {t("sync.waiting")}
+              </span>
+            ) : null}
+            <OrderStatusBadge status={order.status} />
+          </div>
         </div>
 
         <div className="my-4 border-t border-dashed border-stone-200" />

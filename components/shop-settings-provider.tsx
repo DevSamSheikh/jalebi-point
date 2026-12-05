@@ -38,7 +38,16 @@ export function useShopSettings() {
   return useContext(ShopSettingsContext);
 }
 
-/** Token label shown on cards and receipts, for example "J-12". */
-export function formatTokenNumber(tokenPrefix: string, tokenNumber: number) {
-  return `${tokenPrefix}${tokenNumber}`;
+/**
+ * Token label shown on cards and receipts, for example "J-12". When the order
+ * carries a device code it is shown before the number instead, like "A-12".
+ */
+export function formatTokenNumber(
+  tokenPrefix: string,
+  tokenNumber: number,
+  deviceCode?: string | null,
+) {
+  return deviceCode
+    ? `${deviceCode}-${tokenNumber}`
+    : `${tokenPrefix}${tokenNumber}`;
 }

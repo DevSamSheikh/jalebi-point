@@ -31,7 +31,6 @@ type Props = {
   total: number;
   busy: boolean;
   error?: string | null;
-  offline?: boolean;
   inSheet?: boolean; // leaves room for the sheet's close button
   orderType: OrderType;
   onOrderTypeChange: (orderType: OrderType) => void;
@@ -46,7 +45,6 @@ export function OrderPanel({
   total,
   busy,
   error,
-  offline,
   inSheet,
   orderType,
   onOrderTypeChange,
@@ -212,7 +210,7 @@ export function OrderPanel({
         </div>
         <button
           onClick={onGenerate}
-          disabled={empty || busy || offline}
+          disabled={empty || busy}
           className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-orange-600 px-4 font-semibold text-white shadow-lg shadow-orange-600/20 transition hover:bg-orange-700 disabled:bg-stone-200 disabled:text-stone-400 disabled:shadow-none"
         >
           {busy ? (
@@ -223,15 +221,10 @@ export function OrderPanel({
           ) : (
             <>
               <Ticket className="size-5" />
-              {offline ? t("order.offline") : t("order.payment")}
+              {t("order.payment")}
             </>
           )}
         </button>
-        {offline && !empty ? (
-          <p className="mt-2 text-center text-xs font-semibold text-red-700">
-            {t("order.reconnect")}
-          </p>
-        ) : null}
       </div>
     </div>
   );

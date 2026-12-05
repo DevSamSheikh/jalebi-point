@@ -45,11 +45,13 @@ import {
 import { Input } from "@/components/ui/input";
 import type { TranslationKey } from "@/lib/i18n";
 import { translateServerMessage } from "@/lib/i18n/server-messages";
-import { saveDailyClosing, type ClosingDay } from "@/lib/closing/actions";
+import type { ClosingDay } from "@/lib/closing/compute";
 import { syncNow } from "@/lib/db/sync";
+import { usePendingSyncIds } from "@/lib/db/hooks";
 import {
   getClosingDay,
   getClosingHistory,
+  saveLocalClosing,
 } from "@/lib/closing/local";
 import {
   formatMoney,
@@ -131,6 +133,7 @@ export function ClosingClient({
 
   const [day, setDay] = useState<ClosingDay>(initialDay);
   const [history, setHistory] = useState<DailyClosing[]>(initialHistory);
+  const pendingClosingIds = usePendingSyncIds("daily_closings");
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -250,7 +253,7 @@ export function ClosingClient({
     setIsSaving(true);
     setSaveError(null);
 
-    const result = await saveDailyClosing(
+    const result = await saveLocalClosing(
       day.dateKey,
       openingValue,
       countedValue,
@@ -786,6 +789,11 @@ export function ClosingClient({
                           ),
                         })}
                       </p>
+                      {pendingClosingIds.includes(record.id) ? (
+                        <span className="mt-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold tracking-[0.06em] text-amber-800 uppercase">
+                          {t("sync.waiting")}
+                        </span>
+                      ) : null}
                     </div>
 
                     <div className="shrink-0 text-end">

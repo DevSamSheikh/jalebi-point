@@ -23,6 +23,38 @@ export type CreateOrderArgs = {
   p_items: CreateOrderItem[];
 };
 
+/** One order line sent to the sync_order database function. */
+export type SyncOrderItem = {
+  id: string;
+  product_name: string;
+  price_type: PriceType;
+  unit_price: number;
+  quantity: number;
+  position?: number;
+};
+
+/** Arguments accepted by the sync_order database function. */
+export type SyncOrderArgs = {
+  p_order: {
+    id: string;
+    token_number: number;
+    order_date: string;
+    device_code: string | null;
+    status: OrderStatus;
+    created_at: string;
+    served_at: string | null;
+  };
+  p_items: SyncOrderItem[];
+};
+
+/** Arguments accepted by the sync_order_status database function. */
+export type SyncOrderStatusArgs = {
+  p_order_id: string;
+  p_status: OrderStatus;
+  p_served_at: string | null;
+  p_changed_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -58,67 +90,76 @@ export type Database = {
       };
       orders: {
         Row: {
-          id: number;
+          id: string;
           token_number: number;
           order_date: string;
+          device_code: string | null;
           total_amount: number;
           status: OrderStatus;
           created_at: string;
           served_at: string | null;
+          status_changed_at: string | null;
         };
         Insert: {
-          id?: number;
+          id?: string;
           token_number: number;
           order_date?: string;
+          device_code?: string | null;
           total_amount: number;
           status?: OrderStatus;
           created_at?: string;
           served_at?: string | null;
+          status_changed_at?: string | null;
         };
         Update: {
-          id?: number;
+          id?: string;
           token_number?: number;
           order_date?: string;
+          device_code?: string | null;
           total_amount?: number;
           status?: OrderStatus;
           created_at?: string;
           served_at?: string | null;
+          status_changed_at?: string | null;
         };
         Relationships: [];
       };
       order_items: {
         Row: {
-          id: number;
-          order_id: number;
+          id: string;
+          order_id: string;
           product_name: string;
           price_type: PriceType;
           unit_price: number;
           quantity: number;
           line_total: number;
+          position: number;
         };
         Insert: {
-          id?: number;
-          order_id: number;
+          id?: string;
+          order_id: string;
           product_name: string;
           price_type: PriceType;
           unit_price: number;
           quantity: number;
           line_total: number;
+          position?: number;
         };
         Update: {
-          id?: number;
-          order_id?: number;
+          id?: string;
+          order_id?: string;
           product_name?: string;
           price_type?: PriceType;
           unit_price?: number;
           quantity?: number;
           line_total?: number;
+          position?: number;
         };
         Relationships: [];
       };
       expenses: {
         Row: {
-          id: number;
+          id: string;
           title: string;
           amount: number;
           category: string;
@@ -126,7 +167,7 @@ export type Database = {
           created_at: string;
         };
         Insert: {
-          id?: number;
+          id?: string;
           title: string;
           amount: number;
           category: string;
@@ -134,7 +175,7 @@ export type Database = {
           created_at?: string;
         };
         Update: {
-          id?: number;
+          id?: string;
           title?: string;
           amount?: number;
           category?: string;
@@ -145,7 +186,7 @@ export type Database = {
       };
       daily_closings: {
         Row: {
-          id: number;
+          id: string;
           closing_date: string;
           total_sales: number;
           total_orders: number;
@@ -160,7 +201,7 @@ export type Database = {
           closed_at: string;
         };
         Insert: {
-          id?: number;
+          id?: string;
           closing_date: string;
           total_sales: number;
           total_orders: number;
@@ -175,7 +216,7 @@ export type Database = {
           closed_at?: string;
         };
         Update: {
-          id?: number;
+          id?: string;
           closing_date?: string;
           total_sales?: number;
           total_orders?: number;
@@ -222,6 +263,14 @@ export type Database = {
     Functions: {
       create_order: {
         Args: CreateOrderArgs;
+        Returns: Database["public"]["Tables"]["orders"]["Row"];
+      };
+      sync_order: {
+        Args: SyncOrderArgs;
+        Returns: Database["public"]["Tables"]["orders"]["Row"];
+      };
+      sync_order_status: {
+        Args: SyncOrderStatusArgs;
         Returns: Database["public"]["Tables"]["orders"]["Row"];
       };
     };

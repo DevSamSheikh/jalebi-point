@@ -5,7 +5,7 @@ import type { Order, OrderItem } from "@/lib/supabase/database.types";
 
 export type OrdersWithItems = {
   orders: Order[];
-  itemsByOrderId: Record<number, OrderItem[]>;
+  itemsByOrderId: Record<string, OrderItem[]>;
   loadError: string | null;
 };
 
@@ -35,9 +35,9 @@ export async function getOrdersWithItems(): Promise<OrdersWithItems> {
     .from("order_items")
     .select("*")
     .in("order_id", orderIds)
-    .order("id", { ascending: true });
+    .order("position", { ascending: true });
 
-  const itemsByOrderId: Record<number, OrderItem[]> = {};
+  const itemsByOrderId: Record<string, OrderItem[]> = {};
 
   if (!itemsError && items) {
     for (const item of items) {

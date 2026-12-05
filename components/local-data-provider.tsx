@@ -12,26 +12,34 @@ import {
 } from "react";
 
 import { useOnlineStatus } from "@/components/offline-banner";
-import { usePendingSyncCount } from "@/lib/db/hooks";
-import { subscribeToRealtime, syncNow } from "@/lib/db/sync";
+import { useFailedSyncCount, usePendingSyncCount } from "@/lib/db/hooks";
+import {
+  retryFailedSyncs,
+  subscribeToRealtime,
+  syncNow,
+} from "@/lib/db/sync";
 
 type LocalDataContextValue = {
   isOnline: boolean;
   isSyncing: boolean;
   pendingCount: number;
+  failedCount: number;
   lastSyncedAt: Date | null;
   sync: () => void;
+  retrySync: () => void;
 };
 
 const LocalDataContext = createContext<LocalDataContextValue>({
   isOnline: true,
   isSyncing: false,
   pendingCount: 0,
+  failedCount: 0,
   lastSyncedAt: null,
   sync: () => {},
+  retrySync: () => {},
 });
 
-const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+const SYNC_INTERVAL_MS = 30 * 1000;
 
 /**
  * Loads the local cache from Supabase, applies realtime changes, and exposes
@@ -40,12 +48,14 @@ const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 export function LocalDataProvider({ children }: { children: ReactNode }) {
   const isOnline = useOnlineStatus();
   const pendingCount = usePendingSyncCount();
+  const failedCount = useFailedSyncCount();
   const [isSyncing, setIsSyncing] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const mounted = useRef(true);
 
   const sync = useCallback(() => {
-    if (!isOnline) {
+    // navigator.onLine is read live so the online event never sees stale state.
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
       return;
     }
 
@@ -57,7 +67,22 @@ export function LocalDataProvider({ children }: { children: ReactNode }) {
         setLastSyncedAt(new Date());
       }
     });
-  }, [isOnline]);
+  }, []);
+
+  const retrySync = useCallback(() => {
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      return;
+    }
+
+    setIsSyncing(true);
+
+    void retryFailedSyncs().finally(() => {
+      if (mounted.current) {
+        setIsSyncing(false);
+        setLastSyncedAt(new Date());
+      }
+    });
+  }, []);
 
   useEffect(() => {
     mounted.current = true;
@@ -84,7 +109,7 @@ export function LocalDataProvider({ children }: { children: ReactNode }) {
       if (navigator.onLine) {
         sync();
       }
-    }, REFRESH_INTERVAL_MS);
+    }, SYNC_INTERVAL_MS);
 
     const onVisible = () => {
       if (document.visibilityState === "visible" && navigator.onLine) {
@@ -92,18 +117,42 @@ export function LocalDataProvider({ children }: { children: ReactNode }) {
       }
     };
 
+    const onOnline = () => {
+      if (navigator.onLine) {
+        sync();
+      }
+    };
+
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onOnline);
 
     return () => {
       unsubscribe();
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
     };
   }, [sync]);
 
   const value = useMemo<LocalDataContextValue>(
-    () => ({ isOnline, isSyncing, pendingCount, lastSyncedAt, sync }),
-    [isOnline, isSyncing, pendingCount, lastSyncedAt, sync],
+    () => ({
+      isOnline,
+      isSyncing,
+      pendingCount,
+      failedCount,
+      lastSyncedAt,
+      sync,
+      retrySync,
+    }),
+    [
+      isOnline,
+      isSyncing,
+      pendingCount,
+      failedCount,
+      lastSyncedAt,
+      sync,
+      retrySync,
+    ],
   );
 
   return (

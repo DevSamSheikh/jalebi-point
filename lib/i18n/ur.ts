@@ -61,6 +61,18 @@ export const ur: Record<TranslationKey, string> = {
   "settings.tokenPrefixHint":
     "ٹوکن اور رسیدوں کے لیے سابقہ، مثلاً {example}۔",
   "settings.preview": "جھلک:",
+  "settings.deviceTitle": "یہ ڈیوائس",
+  "settings.deviceTitleHint":
+    "ٹوکن کوڈ صرف اسی ڈیوائس پر استعمال ہوتا ہے۔ اسی فون پر محفوظ ہوتا ہے، Supabase کو نہیں بھیجا جاتا۔",
+  "settings.deviceCode": "ڈیوائس کوڈ",
+  "settings.deviceCodeHint":
+    "اختیاری۔ سیٹ ہونے پر ٹوکن {example} کی طرح دکھتا ہے، مثلاً A-12۔ ہر ڈیوائس پر مختلف کوڈ لگائیں۔",
+  "settings.deviceCodePlaceholder": "مثلاً A",
+  "settings.deviceSave": "ڈیوائس کوڈ محفوظ کریں",
+  "settings.deviceSaved": "ڈیوائس کوڈ اسی ڈیوائس پر محفوظ ہو گیا۔",
+  "settings.deviceSaveFailed":
+    "ڈیوائس کوڈ محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
+  "settings.deviceCodeInvalid": "10 حروف، نمبر یا ڈیش تک استعمال کریں۔",
   "settings.saveChanges": "تبدیلیاں محفوظ کریں",
   "settings.saving": "محفوظ ہو رہا ہے...",
   "settings.changePassword": "مالک کا پاس ورڈ تبدیل کریں",
@@ -492,6 +504,9 @@ export const ur: Record<TranslationKey, string> = {
   "sync.pendingOne": "{count} سِنک ہونا باقی",
   "sync.pendingMany": "{count} سِنک ہونا باقی",
   "sync.lastSynced": "آخری سِنک {time}",
+  "sync.waiting": "سنک ہونے کا انتظار",
+  "sync.failed": "کچھ تبدیلیاں سنک نہیں ہو سکیں۔ دوبارہ کوشش کے لیے Retry دبائیں۔",
+  "sync.retry": "دوبارہ کوشش",
   "order.orderType": "آرڈر کی قسم",
   "order.dineIn": "یہیں کھائیں",
   "order.takeaway": "پارسل",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
 import {
   AlertCircle,
   CheckCircle2,
@@ -9,16 +10,19 @@ import {
   Loader2,
   LogOut,
   Save,
+  Smartphone,
   Store,
   Ticket,
 } from "lucide-react";
 
 import { LanguageToggle } from "@/components/language-toggle";
 import { LogoutButton } from "@/components/logout-button";
+import { defaultShopSettings } from "@/components/shop-settings-provider";
 import { translateServerMessage } from "@/lib/i18n/server-messages";
 import { useTranslation } from "@/components/language-provider";
 import { useOnlineStatus } from "@/components/offline-banner";
 import { db } from "@/lib/db/local-db";
+import { DEVICE_CODE_KEY, setDeviceCode } from "@/lib/db/prefs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatMoney } from "@/lib/orders/format";
@@ -33,6 +37,115 @@ type SettingsClientProps = {
 };
 
 type Feedback = { tone: "success" | "error"; text: string };
+
+const DEVICE_CODE_PATTERN = /^[A-Za-z0-9-]{1,10}$/;
+
+function DeviceCodeSection({ initialCode }: { initialCode: string }) {
+  const { t } = useTranslation();
+  const [deviceCode, setDeviceCodeValue] = useState(initialCode);
+  const [isSaving, setIsSaving] = useState(false);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+
+  const previewToken = deviceCode.trim()
+    ? `${deviceCode.trim()}-12`
+    : `${defaultShopSettings.tokenPrefix}12`;
+
+  async function handleSave(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (isSaving) {
+      return;
+    }
+
+    const code = deviceCode.trim();
+
+    if (code && !DEVICE_CODE_PATTERN.test(code)) {
+      setFeedback({
+        tone: "error",
+        text: t("settings.deviceCodeInvalid"),
+      });
+      return;
+    }
+
+    setIsSaving(true);
+    setFeedback(null);
+
+    try {
+      await setDeviceCode(code || null);
+      setDeviceCodeValue(code);
+      setFeedback({
+        tone: "success",
+        text: t("settings.deviceSaved"),
+      });
+    } catch {
+      setFeedback({
+        tone: "error",
+        text: t("settings.deviceSaveFailed"),
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  return (
+    <section className="rounded-xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">
+      <div className="flex items-center gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-700">
+          <Smartphone className="size-5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-base font-bold text-stone-900 sm:text-lg">
+            {t("settings.deviceTitle")}
+          </h2>
+          <p className="text-xs font-semibold text-stone-500 sm:text-sm">
+            {t("settings.deviceTitleHint")}
+          </p>
+        </div>
+      </div>
+
+      <form onSubmit={handleSave} className="mt-5 space-y-4">
+        <div>
+          <label
+            htmlFor="device-code"
+            className="mb-1.5 block text-sm font-bold text-stone-800"
+          >
+            {t("settings.deviceCode")}
+          </label>
+          <Input
+            id="device-code"
+            value={deviceCode}
+            onChange={(event) => setDeviceCodeValue(event.target.value)}
+            placeholder={t("settings.deviceCodePlaceholder")}
+            maxLength={10}
+            autoComplete="off"
+            disabled={isSaving}
+            className="h-12 rounded-lg border-orange-200 bg-orange-50/40 px-3.5 text-base"
+          />
+          <p className="mt-1.5 text-xs leading-5 text-stone-500">
+            {t("settings.deviceCodeHint", { example: previewToken })}
+          </p>
+        </div>
+
+        {feedback ? <FeedbackBanner feedback={feedback} /> : null}
+
+        <div className="flex justify-end">
+          <Button
+            type="submit"
+            disabled={isSaving}
+            className="h-12 w-full gap-2 rounded-lg bg-orange-700 px-4 text-sm font-bold shadow-lg shadow-orange-700/20 hover:bg-orange-800 sm:w-auto"
+          >
+            {isSaving ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Save className="size-4" aria-hidden="true" />
+            )}
+            {isSaving ? t("settings.saving") : t("settings.deviceSave")}
+          </Button>
+        </div>
+      </form>
+    </section>
+  );
+}
 
 function FeedbackBanner({ feedback }: { feedback: Feedback }) {
   const isSuccess = feedback.tone === "success";
@@ -73,6 +186,10 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
   const [isSavingPassword, setIsSavingPassword] = useState(false);
   const [passwordFeedback, setPasswordFeedback] =
     useState<Feedback | null>(null);
+
+  const deviceCodeRow = useLiveQuery(() => db.kv.get(DEVICE_CODE_KEY), []);
+  const deviceCodeValue =
+    typeof deviceCodeRow?.value === "string" ? deviceCodeRow.value : "";
 
   const displayCurrency = shopForm.currencySymbol.trim() || "Rs";
   const previewToken = `${shopForm.tokenPrefix}12`;
@@ -353,6 +470,14 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
             <LanguageToggle full />
           </div>
         </section>
+
+        {/* Device code (saved on this device only) */}
+        {deviceCodeRow !== undefined ? (
+          <DeviceCodeSection
+            key={deviceCodeValue}
+            initialCode={deviceCodeValue}
+          />
+        ) : null}
 
         {/* Password */}
         <section className="rounded-xl border border-orange-100 bg-white p-4 shadow-[0_16px_40px_-32px_rgba(124,45,18,0.5)] sm:p-6">

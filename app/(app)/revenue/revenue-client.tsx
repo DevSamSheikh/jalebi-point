@@ -60,11 +60,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { syncNow } from "@/lib/db/sync";
+import { usePendingSyncIds } from "@/lib/db/hooks";
 import {
   createExpense,
   deleteExpense,
   updateExpense,
-} from "@/lib/expenses/actions";
+} from "@/lib/expenses/local";
 import {
   formatMoney,
   formatOrderItemQuantity,
@@ -246,6 +247,7 @@ export function RevenueClient({
   const [isDeletingExpense, setIsDeletingExpense] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const pendingExpenseIds = usePendingSyncIds("expenses");
 
   const requestId = useRef(0);
   const todayKey = useMemo(() => karachiDateKey(), []);
@@ -846,6 +848,11 @@ export function RevenueClient({
                       )}{" "}
                       · {formatDayLabel(expense.expense_date)}
                     </p>
+                    {pendingExpenseIds.includes(expense.id) ? (
+                      <span className="mt-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold tracking-[0.06em] text-amber-800 uppercase">
+                        {t("sync.waiting")}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
 

@@ -39,6 +39,7 @@ export type ReceiptLine = {
 /** The finished order shown on the token screen. */
 export type CompletedOrder = {
   tokenNumber: number;
+  deviceCode: string | null;
   createdAt: string;
   totalAmount: number;
   lines: ReceiptLine[];
@@ -46,8 +47,4 @@ export type CompletedOrder = {
 
 export type CreateOrderResult =
   | { ok: true; order: Order; items: OrderItem[] }
-  | { ok: false; message: string };
-
-export type OrderActionResult =
-  | { ok: true; message: string }
   | { ok: false; message: string };

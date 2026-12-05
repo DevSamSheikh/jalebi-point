@@ -5,7 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { getLocalOrders } from "@/lib/orders/local";
 import type { Product } from "@/lib/supabase/database.types";
 
-import { db } from "./local-db";
+import { db, type SyncQueueItem } from "./local-db";
 
 /** All products, active first, in the same order the pages show them. */
 export function useLocalProducts(): Product[] | undefined {
@@ -35,6 +35,55 @@ export function usePendingSyncCount(): number {
   return useLiveQuery(() => db.sync_queue.count(), [], 0) ?? 0;
 }
 
+/** The row id a queued write refers to, across payload shapes. */
+function queuePayloadId(item: SyncQueueItem): string | undefined {
+  const payload = item.payload as {
+    id?: unknown;
+    order?: { id?: unknown };
+  };
+
+  if (typeof payload.id === "string") {
+    return payload.id;
+  }
+
+  return typeof payload.order?.id === "string" ? payload.order.id : undefined;
+}
+
+/** Ids of rows of one entity still waiting in the sync queue. */
+export function usePendingSyncIds(
+  entity: SyncQueueItem["entity"],
+): string[] {
+  return (
+    useLiveQuery(async () => {
+      const queued = await db.sync_queue
+        .where("entity")
+        .equals(entity)
+        .toArray();
+
+      return queued
+        .map(queuePayloadId)
+        .filter((id): id is string => typeof id === "string")
+        .sort();
+    }, [entity]) ?? []
+  );
+}
+
+/** Ids of orders still waiting in the sync queue, sorted for stable renders. */
+export function usePendingSyncOrderIds(): string[] {
+  return usePendingSyncIds("orders");
+}
+
+/** Queue items that failed more than five pushes and need attention. */
+export function useFailedSyncCount(): number {
+  return (
+    useLiveQuery(async () => {
+      const queued = await db.sync_queue.toArray();
+
+      return queued.filter((item) => (item.attempts ?? 0) > 5).length;
+    }, []) ?? 0
+  );
+}
+
 /**
  * Bumps whenever cached rows change, so computed screens can refresh.
  * Order status counts and expense totals are included because edits keep
@@ -58,18 +107,27 @@ export function useLocalDataVersion() {
       (sum, expense) => sum + expense.amount,
       0,
     );
-    const latestClosing = closingRows
-      .map((closing) => closing.closed_at)
-      .sort()
-      .at(-1);
+    const expenseKey = expenseRows
+      .map(
+        (expense) =>
+          `${expense.id}:${expense.title}:${expense.amount}:${expense.category}:${expense.expense_date}`,
+      )
+      .join(",");
+    const closingKey = closingRows
+      .map(
+        (closing) =>
+          `${closing.closing_date}:${closing.closed_at}:${closing.counted_cash}:${closing.difference}`,
+      )
+      .join(",");
 
     return [
       orderRows.length,
       itemCount,
       expenseRows.length,
       Math.round(expenseTotal * 100),
+      expenseKey,
       closingRows.length,
-      latestClosing ?? "",
+      closingKey,
       products,
       statusKey,
     ].join("|");

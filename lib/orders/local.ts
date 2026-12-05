@@ -1,11 +1,18 @@
 "use client";
 
+import { karachiDateKey } from "@/lib/db/dates";
 import { db } from "@/lib/db/local-db";
-import type { Order, OrderItem } from "@/lib/supabase/database.types";
+import { getDeviceCode, tokenCounterKey } from "@/lib/db/prefs";
+import type {
+  CreateOrderItem,
+  Order,
+  OrderItem,
+} from "@/lib/supabase/database.types";
+import type { CreateOrderResult } from "@/lib/orders/types";
 
 export type LocalOrders = {
   orders: Order[];
-  itemsByOrderId: Record<number, OrderItem[]>;
+  itemsByOrderId: Record<string, OrderItem[]>;
 };
 
 /** The most recent cached orders, newest first, with their items. */
@@ -16,7 +23,7 @@ export async function getLocalOrders(limit = 50): Promise<LocalOrders> {
     .limit(limit)
     .toArray();
 
-  const itemsByOrderId: Record<number, OrderItem[]> = {};
+  const itemsByOrderId: Record<string, OrderItem[]> = {};
 
   if (orders.length === 0) {
     return { orders, itemsByOrderId };
@@ -32,8 +39,186 @@ export async function getLocalOrders(limit = 50): Promise<LocalOrders> {
   }
 
   for (const list of Object.values(itemsByOrderId)) {
-    list.sort((a, b) => a.id - b.id);
+    list.sort(
+      (a, b) => a.position - b.position || a.id.localeCompare(b.id),
+    );
   }
 
   return { orders, itemsByOrderId };
+}
+
+export function newId() {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (char) => {
+    const value = Math.floor(Math.random() * 16);
+    return (char === "x" ? value : (value & 0x3) | 0x8).toString(16);
+  });
+}
+
+/**
+ * Saves a new order and its items in Dexie right away, assigns the next token
+ * number from the local daily counter, and queues the order for sync_order().
+ * Everything happens in one transaction so two quick taps never share a number.
+ */
+export async function createLocalOrder(
+  items: CreateOrderItem[],
+): Promise<CreateOrderResult> {
+  if (!Array.isArray(items) || items.length === 0) {
+    return {
+      ok: false,
+      message: "Add at least one item before generating a token.",
+    };
+  }
+
+  try {
+    return await db.transaction(
+      "rw",
+      [db.orders, db.order_items, db.sync_queue, db.kv],
+      async () => {
+        const orderDate = karachiDateKey();
+        const deviceCode = await getDeviceCode();
+        const counterKey = tokenCounterKey(orderDate);
+
+        const counterRow = await db.kv.get(counterKey);
+        const storedLast =
+          typeof counterRow?.value === "number" ? counterRow.value : 0;
+
+        // Never reuse a number: also look at orders already saved for today,
+        // in case the counter was cleared but the orders are still here.
+        const todaysOrders = await db.orders
+          .where("order_date")
+          .equals(orderDate)
+          .toArray();
+        const localMax = todaysOrders.reduce(
+          (max, order) =>
+            (order.device_code ?? null) === deviceCode
+              ? Math.max(max, order.token_number)
+              : max,
+          0,
+        );
+        const tokenNumber = Math.max(storedLast, localMax) + 1;
+
+        await db.kv.put({ key: counterKey, value: tokenNumber });
+
+        const orderId = newId();
+        const createdAt = new Date().toISOString();
+
+        const orderItems: OrderItem[] = items.map((item, index) => ({
+          id: newId(),
+          order_id: orderId,
+          product_name: item.product_name,
+          price_type: item.price_type,
+          unit_price: item.unit_price,
+          quantity: item.quantity,
+          line_total: Math.round(item.unit_price * item.quantity),
+          position: index,
+        }));
+
+        const order: Order = {
+          id: orderId,
+          token_number: tokenNumber,
+          order_date: orderDate,
+          device_code: deviceCode,
+          total_amount: orderItems.reduce(
+            (sum, item) => sum + item.line_total,
+            0,
+          ),
+          status: "pending",
+          created_at: createdAt,
+          served_at: null,
+          status_changed_at: null,
+        };
+
+        await db.orders.add(order);
+        await db.order_items.bulkAdd(orderItems);
+        await db.sync_queue.add({
+          entity: "orders",
+          operation: "create",
+          payload: { order, items: orderItems },
+          created_at: createdAt,
+        });
+
+        return { ok: true as const, order, items: orderItems };
+      },
+    );
+  } catch {
+    return {
+      ok: false,
+      message:
+        "Could not save the order on this device. Please try again.",
+    };
+  }
+}
+
+export type OrderStatusResult =
+  | { ok: true; message: string }
+  | { ok: false; message: string };
+
+/**
+ * Marks a pending order served or cancelled in Dexie right away and queues
+ * the change for sync_order_status(). A served order can never go back to
+ * pending on this device, and the queued timestamp lets the server keep
+ * whichever change is newest.
+ */
+export async function setLocalOrderStatus(
+  orderId: string,
+  status: "served" | "cancelled",
+): Promise<OrderStatusResult> {
+  try {
+    return await db.transaction(
+      "rw",
+      [db.orders, db.sync_queue],
+      async () => {
+        const order = await db.orders.get(orderId);
+
+        if (!order) {
+          return {
+            ok: false as const,
+            message: "Order not found on this device.",
+          };
+        }
+
+        if (order.status !== "pending") {
+          return {
+            ok: false as const,
+            message: "Only a pending order can change status.",
+          };
+        }
+
+        const changedAt = new Date().toISOString();
+        const servedAt = status === "served" ? changedAt : null;
+
+        await db.orders.update(orderId, {
+          status,
+          served_at: servedAt,
+          status_changed_at: changedAt,
+        });
+        await db.sync_queue.add({
+          entity: "orders",
+          operation: "update",
+          payload: {
+            id: orderId,
+            status,
+            served_at: servedAt,
+            status_changed_at: changedAt,
+          },
+          created_at: changedAt,
+        });
+
+        return {
+          ok: true as const,
+          message:
+            status === "served" ? "Order marked as served." : "Order cancelled.",
+        };
+      },
+    );
+  } catch {
+    return {
+      ok: false,
+      message: "Could not update the order on this device. Please try again.",
+    };
+  }
 }

@@ -35,8 +35,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { TranslationKey } from "@/lib/i18n";
 import { syncNow } from "@/lib/db/sync";
+import { usePendingSyncOrderIds } from "@/lib/db/hooks";
 import { translateServerMessage } from "@/lib/i18n/server-messages";
-import { setOrderStatus } from "@/lib/orders/actions";
+import { setLocalOrderStatus } from "@/lib/orders/local";
 import {
   formatMoney,
   formatOrderDateTime,
@@ -47,7 +48,7 @@ import type { Order, OrderItem } from "@/lib/supabase/database.types";
 
 type OrdersClientProps = {
   orders: Order[];
-  itemsByOrderId: Record<number, OrderItem[]>;
+  itemsByOrderId: Record<string, OrderItem[]>;
   loadError: string | null;
 };
 
@@ -91,15 +92,21 @@ export function OrdersClient({
   const { currencySymbol, shopName, tokenPrefix } = useShopSettings();
   const [filter, setFilter] = useState<OrderFilter>("today");
   const [query, setQuery] = useState("");
-  const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
-  const [updatingId, setUpdatingId] = useState<number | null>(null);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const pendingSyncOrderIds = usePendingSyncOrderIds();
 
   const todayKey = useMemo(() => karachiDateKey(), []);
+
+  const pendingOrderIdSet = useMemo(
+    () => new Set(pendingSyncOrderIds),
+    [pendingSyncOrderIds],
+  );
 
   const visibleOrders = useMemo(() => {
     const search = query.trim().toLowerCase();
@@ -121,8 +128,11 @@ export function OrdersClient({
       if (
         String(order.token_number) === search ||
         `#${order.token_number}` === search ||
-        formatTokenNumber(tokenPrefix, order.token_number).toLowerCase() ===
-          search
+        formatTokenNumber(
+          tokenPrefix,
+          order.token_number,
+          order.device_code,
+        ).toLowerCase() === search
       ) {
         return true;
       }
@@ -158,7 +168,7 @@ export function OrdersClient({
     setUpdatingId(order.id);
     setActionError(null);
 
-    const result = await setOrderStatus(order.id, "served");
+    const result = await setLocalOrderStatus(order.id, "served");
 
     setUpdatingId(null);
 
@@ -178,7 +188,7 @@ export function OrdersClient({
     setIsCancelling(true);
     setCancelError(null);
 
-    const result = await setOrderStatus(cancelTarget.id, "cancelled");
+    const result = await setLocalOrderStatus(cancelTarget.id, "cancelled");
 
     setIsCancelling(false);
 
@@ -283,7 +293,11 @@ export function OrdersClient({
                   {t("order.receiptId")}
                 </span>
                 <span className="font-bold text-stone-900">
-                  {formatTokenNumber(tokenPrefix, selectedOrder.token_number)}
+                  {formatTokenNumber(
+                    tokenPrefix,
+                    selectedOrder.token_number,
+                    selectedOrder.device_code,
+                  )}
                 </span>
               </div>
 
@@ -453,6 +467,7 @@ export function OrdersClient({
             items={itemsByOrderId[order.id] ?? []}
             isUpdating={updatingId === order.id}
             actionsDisabled={updatingId !== null || isCancelling}
+            notSynced={pendingOrderIdSet.has(order.id)}
             onOpenReceipt={(selected) => setSelectedOrderId(selected.id)}
             onMarkServed={handleMarkServed}
             onCancel={(selected) => {
@@ -529,7 +544,11 @@ export function OrdersClient({
             <AlertDialogTitle>
               {t("order.cancelTokenTitle", {
                 token: cancelTarget
-                  ? formatTokenNumber(tokenPrefix, cancelTarget.token_number)
+                  ? formatTokenNumber(
+                      tokenPrefix,
+                      cancelTarget.token_number,
+                      cancelTarget.device_code,
+                    )
                   : "",
               })}
             </AlertDialogTitle>
